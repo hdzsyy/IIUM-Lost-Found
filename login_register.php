@@ -1,4 +1,6 @@
 <?php
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
 session_start();
 require_once 'config.php';
 
@@ -7,7 +9,7 @@ require_once 'config.php';
 // ==========================================
 if(isset($_POST['register'])) {
     
-    $name = $_POST['username']; // Matches HTML 'name' attribute
+    $name = $_POST['username'];
     $email = $_POST['email'];
     $password = password_hash($_POST['password'], PASSWORD_DEFAULT);
     $role = $_POST['role'];
@@ -62,19 +64,12 @@ if(isset($_POST['login'])) {
             $_SESSION['user_name'] = $user['Name'];
             $_SESSION['role'] = $user['Role'];
 
-            // ⚠️ TEMPORARY DEBUGGING MESSAGE (Instead of redirecting to a missing dashboard)
-            die("<h2 style='color:green; text-align:center; margin-top:50px;'>Login Successful! Welcome " . $_SESSION['user_name'] . ".</h2><p style='text-align:center;'>Your role is: " . $_SESSION['role'] . "</p><p style='text-align:center;'><a href='index.php'>Go back to index</a></p>");
-            
-            /* 
-            // THIS IS WHAT YOU WILL UNCOMMENT LATER WHEN YOU MAKE DASHBOARD.PHP
             if($user['Role'] == 'Admin') {
                 header("Location: admin_dashboard.php");
             } else {
                 header("Location: dashboard.php"); 
             }
             exit();
-            */
-
         } else {
             $_SESSION['login_error'] = 'Incorrect password!';
             $_SESSION['active_form'] = 'login';
