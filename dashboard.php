@@ -18,6 +18,26 @@ if(isset($_GET['logout'])) {
 $userID = $_SESSION['user_id'];
 $message = "";
 
+// Handle Delete (only the owner can delete)
+if(isset($_GET['delete'])) {
+    $deleteID = intval($_GET['delete']);
+
+    // Delete related claims first (if any)
+    $delClaims = $conn->prepare("DELETE FROM claim WHERE ItemID = ?");
+    $delClaims->bind_param("i", $deleteID);
+    $delClaims->execute();
+    $delClaims->close();
+
+    // Delete the item only if it belongs to the logged-in user
+    $delStmt = $conn->prepare("DELETE FROM item WHERE ItemID = ? AND UserID = ?");
+    $delStmt->bind_param("ii", $deleteID, $userID);
+    $delStmt->execute();
+    $delStmt->close();
+
+    header("Location: dashboard.php");
+    exit();
+}
+
 if(isset($_POST['submit_report'])) {
     $itemName = $_POST['itemName'];
     $itemType = $_POST['itemType'];
@@ -143,27 +163,32 @@ $historyResult = $historyStmt->get_result();
             <h2>Your Report History</h2>
             <?php if($historyResult->num_rows > 0): ?>
                 <table class="history-table">
-                    <thead>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Item</th>
+                        <th>Type</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while($row = $historyResult->fetch_assoc()): ?>
                         <tr>
-                            <th>Date</th>
-                            <th>Item</th>
-                            <th>Type</th>
-                            <th>Location</th>
-                            <th>Status</th>
+                            <td><?php echo date('d M Y', strtotime($row['DateReported'])); ?></td>
+                            <td><?php echo htmlspecialchars($row['ItemName']); ?></td>
+                            <td><span class="badge <?php echo strtolower($row['Status']); ?>"><?php echo $row['Status']; ?></span></td>
+                            <td><?php echo htmlspecialchars($row['LocationName']); ?></td>
+                            <td><?php echo $row['Status']; ?></td>
+                            <td>
+                                <a href="edit_item.php?id=<?php echo $row['ItemID']; ?>" class="action-btn edit">Edit</a>
+                                <a href="dashboard.php?delete=<?php echo $row['ItemID']; ?>" class="action-btn delete" onclick="return confirm('Delete this report?');">Delete</a>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        <?php while($row = $historyResult->fetch_assoc()): ?>
-                            <tr>
-                                <td><?php echo date('d M Y', strtotime($row['DateReported'])); ?></td>
-                                <td><?php echo htmlspecialchars($row['ItemName']); ?></td>
-                                <td><span class="badge <?php echo strtolower($row['Status']); ?>"><?php echo $row['Status']; ?></span></td>
-                                <td><?php echo htmlspecialchars($row['LocationName']); ?></td>
-                                <td><?php echo $row['Status']; ?></td>
-                            </tr>
-                        <?php endwhile; ?>
-                    </tbody>
-                </table>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
             <?php else: ?>
                 <p class="no-history">You haven't reported any items yet.</p>
             <?php endif; ?>

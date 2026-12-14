@@ -195,3 +195,15 @@ body {
 }
 .alert.success { background: #d4edda; color: #155724; }
 .alert.error { background: #f8d7da; color: #721c24; }
+
+.action-btn {
+    padding: 5px 10px;
+    border-radius: 5px;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: bold;
+    color: white;
+    margin-right: 5px;
+}
+.action-btn.edit { background: #6c8ae4; }
+.action-btn.delete { background: #e74c3c; }
