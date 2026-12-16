@@ -94,7 +94,7 @@ $historyResult = $historyStmt->get_result();
     <h1>IIUM Lost & Found</h1>
     <div class="nav-links">
         <a href="dashboard.php" class="nav-link active">Dashboard</a>
-        <a href="browse.php" class="nav-link">Browse Items</a>
+        <a href="browser_admin_page.php" class="nav-link">Browse Items</a>
     </div>
     <div class="nav-right">
         <span>Welcome, <?php echo $_SESSION['user_name']; ?></span>

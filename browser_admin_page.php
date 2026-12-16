@@ -140,11 +140,25 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BROWSER (admin) - Lost & Found</title>
     <link rel="stylesheet" href="browser_admin.css">
+    <link rel="stylesheet" href="style.css"> 
+    <link rel="stylesheet" href="dashboard.css?v=2"> 
     <script src="browser_admin.js" defer></script>
 </head>
 <body>
 
-    <!-- Top Header -->
+    <nav class="navbar">
+    <h1>IIUM Lost & Found</h1>
+    <div class="nav-links">
+        <a href="dashboard.php" class="nav-link active">Dashboard</a>
+        <a href="browser_admin_page.php" class="nav-link">Browse Items</a>
+    </div>
+    <div class="nav-right">
+        <span>Welcome, <?php echo $_SESSION['user_name']; ?></span>
+        <a href="dashboard.php?logout=true" class="logout-btn">Logout</a>
+    </div>
+    </nav>
+
+    <!-- Top Header 
     <header class="top-header">
         <h1>BROWSER (admin)</h1>
         <div class="header-actions">
@@ -152,13 +166,14 @@ try {
             <a href="user.php" class="header-btn">User View &rarr;</a>
         </div>
     </header>
+    -->
 
     <!-- Main Container -->
     <main class="container">
         <!-- Search Bar -->
         <div class="search-wrapper">
             <div class="search-box">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="11" cy="11" r="7"></circle>
                     <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
                 </svg>
