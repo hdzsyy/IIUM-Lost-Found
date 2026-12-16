@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 14, 2026 at 03:04 PM
+-- Generation Time: Dec 16, 2026 at 05:27 PM
 -- Server version: 10.11.19-MariaDB
 -- PHP Version: 8.5.13
 
@@ -61,10 +61,6 @@ CREATE TABLE `claim` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
---yasmeen
-INSERT INTO claim (ClaimID, UserID, ItemID, ClaimStatus, ClaimDate, Remarks) VALUES
-(1001,1,2,'Pending','2026-06-02',NULL),
-(1002,1,1,'Rejected','2026-05-17','?');
 
 --
 -- Table structure for table `item`
@@ -80,16 +76,18 @@ CREATE TABLE `item` (
   `DateFound` date DEFAULT NULL,
   `DateReported` timestamp NOT NULL DEFAULT current_timestamp(),
   `CategoryID` int(11) NOT NULL,
-  `LocationID` int(11) NOT NULL
+  `LocationID` int(11) NOT NULL,
+  `ImagePath` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `item`
 --
 
-INSERT INTO `item` (`ItemID`, `UserID`, `ItemName`, `Description`, `Status`, `DateLost`, `DateFound`, `DateReported`, `CategoryID`, `LocationID`) VALUES
-(1, 1, 'Black Wallet', 'near the cafeteria, it has a soft pink keychain', 'Lost', '2026-12-14', NULL, '2026-12-14 13:37:44', 6, 5),
-(2, 1, 'Keonho Photocard Limited Edition', 'keonho sooo pretty ', 'Found', NULL, '2026-12-14', '2026-12-14 13:38:56', 7, 3);
+INSERT INTO `item` (`ItemID`, `UserID`, `ItemName`, `Description`, `Status`, `DateLost`, `DateFound`, `DateReported`, `CategoryID`, `LocationID`, `ImagePath`) VALUES
+(1, 1, 'Black Wallet', 'near the cafeteria, it has a soft pink keychain', 'Lost', '2026-12-14', NULL, '2026-12-14 13:37:44', 6, 5, NULL),
+(2, 1, 'Keonho Photocard Limited Edition', '0', 'Found', NULL, '2026-12-14', '2026-12-14 13:38:56', 7, 3, NULL),
+(3, 1, 'One piece manga', 'second floor, near musolla', 'Found', NULL, '2026-12-16', '2026-12-16 15:58:42', 3, 1, 'uploads/item_6b22b5326be82.jpg');
 
 -- --------------------------------------------------------
 
@@ -137,7 +135,7 @@ CREATE TABLE `user` (
 --
 
 INSERT INTO `user` (`UserID`, `Name`, `Email`, `MatricNo`, `Password`, `Role`) VALUES
-(1, 'Test Student', 'test@student.iium.edu.my', '2112345', '$2y$12$TIFrctJ36UpKBWMkuh3yqex6VQW1HUVFru0N1YxrGUQfSOgS/jBNa', 'Student');
+(1, 'Test Student', 'test@student.iium.edu.my', '2112345', '$2y$12$TIFrctJ36UpKBWMkuh3yqex6VQW1HUVFru0N1YxrGUQfSOgS/jBNa', 'Admin');
 
 --
 -- Indexes for dumped tables
@@ -200,7 +198,7 @@ ALTER TABLE `claim`
 -- AUTO_INCREMENT for table `item`
 --
 ALTER TABLE `item`
-  MODIFY `ItemID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `ItemID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT for table `location`
