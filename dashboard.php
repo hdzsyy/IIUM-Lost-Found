@@ -47,9 +47,27 @@ if(isset($_POST['submit_report'])) {
     $dateLost = !empty($_POST['dateLost']) ? $_POST['dateLost'] : NULL;
     $dateFound = !empty($_POST['dateFound']) ? $_POST['dateFound'] : NULL;
 
-    $stmt = $conn->prepare("INSERT INTO item (UserID, ItemName, Description, Status, DateLost, DateFound, CategoryID, LocationID) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("isssssii", $userID, $itemName, $description, $itemType, $dateLost, $dateFound, $categoryID, $locationID);
-    
+        // Handle image upload
+    $imagePath = NULL;
+    if(isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] === UPLOAD_ERR_OK) {
+        $uploadDir = __DIR__ . '/uploads/';
+        if(!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0777, true);
+        }
+        $ext = strtolower(pathinfo($_FILES['itemImage']['name'], PATHINFO_EXTENSION));
+        $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+        if(in_array($ext, $allowed)) {
+            $newName = uniqid('item_') . '.' . $ext;
+            $target = $uploadDir . $newName;
+            if(move_uploaded_file($_FILES['itemImage']['tmp_name'], $target)) {
+                $imagePath = 'uploads/' . $newName;
+            }
+        }
+    }
+
+    $stmt = $conn->prepare("INSERT INTO item (UserID, ItemName, Description, Status, DateLost, DateFound, CategoryID, LocationID, ImagePath) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("isssssiis", $userID, $itemName, $description, $itemType, $dateLost, $dateFound, $categoryID, $locationID, $imagePath);
+
     if($stmt->execute()) {
         $message = "<div class='alert success'>Report submitted successfully!</div>";
     } else {
@@ -122,7 +140,7 @@ $historyResult = $historyStmt->get_result();
             <div class="modal-box">
                 <span class="close-btn" onclick="hideForm()">&times;</span>
                 <h2 id="form-title">Report Item</h2>
-                <form action="dashboard.php" method="POST">
+                <form action="dashboard.php" method="POST" enctype="multipart/form-data">
                     <input type="hidden" name="itemType" id="itemTypeInput" value="Lost">
                     
                     <div class="form-group">
@@ -163,6 +181,11 @@ $historyResult = $historyStmt->get_result();
                     <div class="form-group">
                         <label>Description</label>
                         <textarea name="description" rows="3" required placeholder="Describe the item..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Photo (optional)</label>
+                        <input type="file" name="itemImage" accept="image/*">
                     </div>
 
                     <button type="submit" name="submit_report" class="submit-btn">Submit Report</button>

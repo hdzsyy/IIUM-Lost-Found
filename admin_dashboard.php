@@ -1,9 +1,205 @@
 <?php
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
 session_start();
+require_once 'config.php';
+
+// Security: only Admin can access
 if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
     header("Location: index.php");
     exit();
 }
-echo "<h1>Welcome Admin " . $_SESSION['user_name'] . "</h1>";
-echo "<a href='login_register.php?logout=true'>Logout</a>";
+
+if(isset($_GET['logout'])) {
+    session_destroy();
+    header("Location: index.php");
+    exit();
+}
+
+$message = "";
+
+// ✅ APPROVE CLAIM
+if(isset($_POST['approve_claim'])) {
+    $claimID = intval($_POST['claim_id']);
+    $itemID  = intval($_POST['item_id']);
+
+    // Approve this claim
+    $stmt = $conn->prepare("UPDATE claim SET ClaimStatus = 'Approved' WHERE ClaimID = ?");
+    $stmt->bind_param("i", $claimID);
+    $stmt->execute();
+    $stmt->close();
+
+    // Mark item as Claimed
+    $stmt = $conn->prepare("UPDATE item SET Status = 'Claimed' WHERE ItemID = ?");
+    $stmt->bind_param("i", $itemID);
+    $stmt->execute();
+    $stmt->close();
+
+    // Auto-reject other pending claims for the same item
+    $stmt = $conn->prepare("UPDATE claim SET ClaimStatus = 'Rejected' WHERE ItemID = ? AND ClaimID != ? AND ClaimStatus = 'Pending'");
+    $stmt->bind_param("ii", $itemID, $claimID);
+    $stmt->execute();
+    $stmt->close();
+
+    $message = "<div class='alert success'>Claim #$claimID approved. Item marked as Claimed.</div>";
+}
+
+// ❌ REJECT CLAIM
+if(isset($_POST['reject_claim'])) {
+    $claimID = intval($_POST['claim_id']);
+
+    $stmt = $conn->prepare("UPDATE claim SET ClaimStatus = 'Rejected' WHERE ClaimID = ?");
+    $stmt->bind_param("i", $claimID);
+    $stmt->execute();
+    $stmt->close();
+
+    $message = "<div class='alert error'>Claim #$claimID rejected.</div>";
+}
+
+// 📊 Summary counts
+$pendingClaims = $conn->query("SELECT COUNT(*) AS c FROM claim WHERE ClaimStatus='Pending'")->fetch_assoc()['c'];
+$totalItems    = $conn->query("SELECT COUNT(*) AS c FROM item")->fetch_assoc()['c'];
+$totalUsers    = $conn->query("SELECT COUNT(*) AS c FROM user")->fetch_assoc()['c'];
+
+// 📋 Pending Claims (with item + claimant info)
+$pendingQuery = "SELECT c.ClaimID, c.Remarks, c.ClaimDate,
+                        i.ItemID, i.ItemName, i.Description, i.Status AS ItemStatus,
+                        u.Name AS ClaimantName, u.Email, u.MatricNo
+                 FROM claim c
+                 JOIN item i ON c.ItemID = i.ItemID
+                 JOIN user u ON c.UserID = u.UserID
+                 WHERE c.ClaimStatus = 'Pending'
+                 ORDER BY c.ClaimDate DESC";
+$pendingResult = $conn->query($pendingQuery);
+
+// 📋 All Items
+$itemsQuery = "SELECT i.*, c.CategoryName, l.LocationName
+               FROM item i
+               LEFT JOIN category c ON i.CategoryID = c.CategoryID
+               LEFT JOIN location l ON i.LocationID = l.LocationID
+               ORDER BY i.DateReported DESC";
+$itemsResult = $conn->query($itemsQuery);
 ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard - IIUM Lost & Found</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="dashboard.css?v=2">
+</head>
+<body>
+
+<nav class="navbar">
+    <h1>IIUM Lost & Found</h1>
+    <div class="nav-links">
+        <a href="admin_dashboard.php" class="nav-link active">Admin Dashboard</a>
+        <a href="admin_browse.php" class="nav-link">Browse Items</a>
+    </div>
+    <div class="nav-right">
+        <span>Welcome, <?php echo htmlspecialchars($_SESSION['user_name']); ?> (Admin)</span>
+        <a href="admin_dashboard.php?logout=true" class="logout-btn">Logout</a>
+    </div>
+</nav>
+
+<div class="dashboard-container">
+
+    <?php echo $message; ?>
+
+    <!-- Summary Cards -->
+    <div class="action-cards">
+        <div class="card">
+            <h2><?php echo $pendingClaims; ?></h2>
+            <p>Pending Claims</p>
+        </div>
+        <div class="card">
+            <h2><?php echo $totalItems; ?></h2>
+            <p>Total Items</p>
+        </div>
+        <div class="card">
+            <h2><?php echo $totalUsers; ?></h2>
+            <p>Registered Users</p>
+        </div>
+    </div>
+
+    <!-- Pending Claims -->
+    <div class="history-section" style="margin-bottom: 30px;">
+        <h2>Pending Claims</h2>
+        <?php if($pendingResult->num_rows > 0): ?>
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>Claim ID</th>
+                        <th>Item</th>
+                        <th>Claimant</th>
+                        <th>Email / Matric</th>
+                        <th>Remarks</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while($row = $pendingResult->fetch_assoc()): ?>
+                        <tr>
+                            <td>#<?php echo $row['ClaimID']; ?></td>
+                            <td><?php echo htmlspecialchars($row['ItemName']); ?></td>
+                            <td><?php echo htmlspecialchars($row['ClaimantName']); ?></td>
+                            <td>
+                                <?php echo htmlspecialchars($row['Email']); ?><br>
+                                <small><?php echo htmlspecialchars($row['MatricNo'] ?? '-'); ?></small>
+                            </td>
+                            <td><?php echo nl2br(htmlspecialchars($row['Remarks'])); ?></td>
+                            <td><?php echo date('d M Y', strtotime($row['ClaimDate'])); ?></td>
+                            <td>
+                                <form method="POST" style="display:inline;">
+                                    <input type="hidden" name="claim_id" value="<?php echo $row['ClaimID']; ?>">
+                                    <input type="hidden" name="item_id" value="<?php echo $row['ItemID']; ?>">
+                                    <button type="submit" name="approve_claim" class="action-btn edit">Approve</button>
+                                </form>
+                                <form method="POST" style="display:inline;">
+                                    <input type="hidden" name="claim_id" value="<?php echo $row['ClaimID']; ?>">
+                                    <button type="submit" name="reject_claim" class="action-btn delete">Reject</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        <?php else: ?>
+            <p class="no-history">No pending claims at the moment.</p>
+        <?php endif; ?>
+    </div>
+
+    <!-- All Items -->
+    <div class="history-section">
+        <h2>All Reported Items</h2>
+        <table class="history-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Item</th>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php while($item = $itemsResult->fetch_assoc()): ?>
+                    <tr>
+                        <td><?php echo date('d M Y', strtotime($item['DateReported'])); ?></td>
+                        <td><?php echo htmlspecialchars($item['ItemName']); ?></td>
+                        <td><span class="badge <?php echo strtolower($item['Status']); ?>"><?php echo $item['Status']; ?></span></td>
+                        <td><?php echo htmlspecialchars($item['CategoryName'] ?? '-'); ?></td>
+                        <td><?php echo htmlspecialchars($item['LocationName'] ?? '-'); ?></td>
+                        <td><?php echo $item['Status']; ?></td>
+                    </tr>
+                <?php endwhile; ?>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+</body>
+</html>
