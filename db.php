@@ -2,7 +2,7 @@
 $host = "localhost";
 $user = "root";
 $password = "";
-$database = "iium lost&found"; 
+$database = "iium_lostnfound"; 
 
 $conn = mysqli_connect($host, $user, $password, $database);
 
