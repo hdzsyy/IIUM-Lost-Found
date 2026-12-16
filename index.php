@@ -1,7 +1,4 @@
-<<<<<<< HEAD
-=======
 <?php session_start(); ?>
->>>>>>> edbdb831a51571f5d573773cff0f6c58916c34e8
 <!DOCTYPE html>
 <html lang = "en">
 
@@ -17,14 +14,6 @@
     <!--Login Form-->
     <div class="form-box active" id="login-form">
         <form action="login_register.php" method="post">
-<<<<<<< HEAD
-=======
-            <?php if(isset($_SESSION['login_error'])): ?>
-            <p style="color: red; text-align: center; font-weight: bold;">
-            <?php echo $_SESSION['login_error']; unset($_SESSION['login_error']); ?>
-            </p>
-            <?php endif; ?>
->>>>>>> edbdb831a51571f5d573773cff0f6c58916c34e8
             <h2>Login</h2>
             <input type = "email" name="email" placeholder="Email" required>
             <input type = "password" name="password" placeholder="Password" required>
