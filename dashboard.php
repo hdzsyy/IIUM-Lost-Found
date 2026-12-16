@@ -82,12 +82,24 @@ $historyResult = $historyStmt->get_result();
 </head>
 <body>
 
-    <nav class="navbar">
+    <!--<nav class="navbar">
         <h1>IIUM Lost & Found</h1>
         <div class="nav-right">
             <span>Welcome, <?php echo $_SESSION['user_name']; ?></span>
             <a href="dashboard.php?logout=true" class="logout-btn">Logout</a>
         </div>
+    </nav>-->
+
+    <nav class="navbar">
+    <h1>IIUM Lost & Found</h1>
+    <div class="nav-links">
+        <a href="dashboard.php" class="nav-link active">Dashboard</a>
+        <a href="browse.php" class="nav-link">Browse Items</a>
+    </div>
+    <div class="nav-right">
+        <span>Welcome, <?php echo $_SESSION['user_name']; ?></span>
+        <a href="dashboard.php?logout=true" class="logout-btn">Logout</a>
+    </div>
     </nav>
 
     <div class="dashboard-container">
