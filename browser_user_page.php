@@ -139,10 +139,10 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BROWSER (admin) - Lost & Found</title>
-    <link rel="stylesheet" href="browser_admin.css">
+    <link rel="stylesheet" href="browser_user.css">
     <link rel="stylesheet" href="style.css"> 
     <link rel="stylesheet" href="dashboard.css?v=2"> 
-    <script src="browser_admin.js" defer></script>
+    <script src="browser_user.js" defer></script>
 </head>
 <body>
 
@@ -335,8 +335,6 @@ try {
         </div>
     </div>
 
-    <!-- JavaScript for Live Search, AJAX Status Update & Modal -->
-    <script>
-    </script>
+    
 </body>
 </html>
