@@ -61,10 +61,14 @@ CREATE TABLE `claim` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
+<<<<<<< HEAD
 --yasmeen
 INSERT INTO claim (ClaimID, UserID, ItemID, ClaimStatus, ClaimDate, Remarks) VALUES
 (1001,1,2,'Pending','2026-06-02',NULL),
 (1002,1,1,'Rejected','2026-05-17','?');
+=======
+
+>>>>>>> efb1630fa49f88c24d595cc46e0bd8244442be29
 --
 -- Table structure for table `item`
 --
