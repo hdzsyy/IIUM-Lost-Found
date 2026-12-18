@@ -94,7 +94,7 @@ $itemsResult = $conn->query($itemsQuery);
     <h1>IIUM Lost & Found</h1>
     <div class="nav-links">
         <a href="admin_dashboard.php" class="nav-link active">Admin Dashboard</a>
-        <a href="admin_browse.php" class="nav-link">Browse Items</a>
+        <a href="browser_admin_page.php" class="nav-link">Browse Items</a>
     </div>
     <div class="nav-right">
         <span>Welcome, <?php echo htmlspecialchars($_SESSION['user_name']); ?> (Admin)</span>
