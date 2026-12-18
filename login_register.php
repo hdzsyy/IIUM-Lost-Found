@@ -64,7 +64,7 @@ if(isset($_POST['login'])) {
             $_SESSION['user_name'] = $user['Name'];
             $_SESSION['role'] = $user['Role'];
 
-            if($user['Role'] == 'Admin') {
+            if($user['Role'] == 'Staff') { // change 'Staff' to 'Admin'
                 header("Location: admin_dashboard.php");
             } else {
                 header("Location: dashboard.php"); 
