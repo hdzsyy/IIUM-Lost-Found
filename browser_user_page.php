@@ -13,30 +13,30 @@ $feedbackType = '';
 
 // Handle Claim Form Submission (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_claim') {
-    $itemId      = filter_input(INPUT_POST, 'item_id', FILTER_VALIDATE_INT);
-    $matricNo    = trim($_POST['matric_no'] ?? '');
-    $claimerName = trim($_POST['claimer_name'] ?? '');
+    $itemId      = filter_input(INPUT_POST, 'itemId', FILTER_VALIDATE_INT);
+    $matricNo    = trim($_POST['matricNo'] ?? '');
+    $claimerName = trim($_POST['claimerName'] ?? ''); // dunno either need or not
 
     if ($itemId && $matricNo !== '' && $claimerName !== '') {
         try {
             $pdo->beginTransaction();
 
             // Verify item exists and is not already claimed
-            $checkStmt = $pdo->prepare("SELECT status FROM item WHERE id = ?");
+            $checkStmt = $pdo->prepare("SELECT status FROM item WHERE ItemId = ?");
             $checkStmt->execute([$itemId]);
             $item = $checkStmt->fetch();
 
             if ($item && $item['status'] !== 'claimed') {
                 // Insert new pending claim
                 $insertStmt = $pdo->prepare("
-                    INSERT INTO claim (item_id, matric_no, claimer_name, status)
+                    INSERT INTO claim (ItemID, matricNo, UserId, ClaimStatus)
                     VALUES (?, ?, ?, 'PENDING')
                 ");
                 $insertStmt->execute([$itemId, $matricNo, $claimerName]);
 
                 // Update item status to 'pending' (Yellow) if it was 'unclaimed' (Red)
                 if ($item['status'] === 'unclaimed') {
-                    $updateStmt = $pdo->prepare("UPDATE item SET status = 'pending' WHERE id = ?");
+                    $updateStmt = $pdo->prepare("UPDATE item SET status = 'pending' WHERE ItemId = ?");
                     $updateStmt->execute([$itemId]);
                 }
 
@@ -68,12 +68,12 @@ try {
         $stmt = $pdo->prepare("
             SELECT * FROM item
             WHERE ItemName LIKE ? OR location LIKE ? OR description LIKE ?
-            ORDER BY id ASC
+            ORDER BY ItemId ASC
         ");
         $like = "%$searchQuery%";
         $stmt->execute([$like, $like, $like]);
     } else {
-        $stmt = $pdo->query("SELECT * FROM item ORDER BY id ASC");
+        $stmt = $pdo->query("SELECT * FROM item ORDER BY ItemId ASC");
     }
     $items = $stmt->fetchAll();
 } catch (PDOException $e) {
