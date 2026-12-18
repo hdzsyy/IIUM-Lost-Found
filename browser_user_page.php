@@ -72,14 +72,18 @@ $searchQuery = trim($_GET['search'] ?? '');
 try {
     if ($searchQuery !== '') {
         $stmt = $pdo->prepare("
-            SELECT * FROM item
-            WHERE ItemName LIKE ? OR LocationID LIKE ? OR Description LIKE ?
-            ORDER BY ItemID ASC
+            SELECT i.*, l.LocationName FROM item i
+            LEFT JOIN location AS l ON i.LocationID = l.LocationID
+            WHERE i.ItemName LIKE ? OR l.LocationName LIKE ? OR i.Description LIKE ?
+            ORDER BY i.ItemID ASC
         ");
         $like = "%$searchQuery%";
         $stmt->execute([$like, $like, $like]);
     } else {
-        $stmt = $pdo->query("SELECT * FROM item ORDER BY ItemID ASC");
+        $stmt = $pdo->query("SELECT i.*, l.LocationName
+                            FROM item AS i
+                            LEFT JOIN location AS l ON i.LocationID = l.LocationID
+                            ORDER BY i.ItemID ASC");
     }
     $items = $stmt->fetchAll();
 } catch (PDOException $e) {
@@ -165,7 +169,7 @@ try {
                     ?>
                     <article
                         class="item-card <?= $statusClass ?>"
-                        data-search="<?= e(strtolower($item['ItemName'] . ' ' . $item['LocationID'] . ' ' . $item['Description'])) ?>"
+                        data-search="<?= e(strtolower($item['ItemName'] . ' ' . ($item['LocationName'] ?? '') . ' ' . $item['Description'])) ?>"
                     >
                 <!--line 168 problem-->
                         <!-- Image Frame -->
@@ -187,7 +191,7 @@ try {
                             </div>
                             <div class="detail-line">
                                 <span class="detail-label">LOCATION :</span>
-                                <span class="detail-value"><?= e($item['LocationID']) ?></span>
+                                <span class="detail-value"><?= e($item['LocationName'] ?? '') ?></span>
                             </div>
                             <?php if (!empty($item['Campus'])): ?> <!-- Display Campus instead of specific location -->
                                 <div class="detail-sub"><?= e($item['Campus']) ?></div>
