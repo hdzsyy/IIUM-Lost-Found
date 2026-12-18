@@ -84,7 +84,7 @@ try {
     $items = $stmt->fetchAll();
 } catch (PDOException $e) {
     $items = [];
-    $feedbackMsg = "Database error: " . $e->getMessage(); // <-- temporarily show real error
+    $feedbackMsg = "Database error: " . $e->getMessage(); // temporarily show real error
     $feedbackType = "error";
 }
 ?>
@@ -106,7 +106,7 @@ try {
     <h1>IIUM Lost & Found</h1>
     <div class="nav-links">
         <a href="dashboard.php" class="nav-link active">Dashboard</a>
-        <a href="browser_admin_page.php" class="nav-link">Browse Items</a>
+        <a href="browser_user_page.php" class="nav-link">Browse Items</a>
     </div>
     <div class="nav-right">
         <span>Welcome, <?php echo $_SESSION['user_name']; ?></span>
