@@ -16,18 +16,18 @@ require_once 'config.php';
  * - Else (none or all REJECT) -> item status = 'unclaimed' (Red)
  */
 function syncItemStatus(PDO $pdo, int $itemId): string {
-    $stmt = $pdo->prepare("SELECT status FROM claims WHERE item_id = ?");
+    $stmt = $pdo->prepare("SELECT status FROM claim WHERE item.ItemID = ?");
     $stmt->execute([$itemId]);
     $statuses = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
     $newItemStatus = 'unclaimed';
-    if (in_array('ACCEPT', $statuses, true)) {
+    if (in_array('APPROVED', $statuses, true)) {
         $newItemStatus = 'claimed';
     } elseif (in_array('PENDING', $statuses, true)) {
         $newItemStatus = 'pending';
     }
 
-    $update = $pdo->prepare("UPDATE items SET status = ? WHERE id = ?");
+    $update = $pdo->prepare("UPDATE item SET status = ? WHERE id = ?");
     $update->execute([$newItemStatus, $itemId]);
     return $newItemStatus;
 }
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $claimId   = filter_input(INPUT_POST, 'claim_id', FILTER_VALIDATE_INT);
     $newStatus = $_POST['status'] ?? '';
 
-    if (!$claimId || !in_array($newStatus, ['PENDING', 'ACCEPT', 'REJECT'], true)) {
+    if (!$claimId || !in_array($newStatus, ['PENDING', 'APPROVED', 'REJECTED'], true)) {
         echo json_encode(['success' => false, 'message' => 'Invalid claim ID or status.']);
         exit;
     }
@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $pdo->beginTransaction();
 
         // Find parent item_id
-        $stmt = $pdo->prepare("SELECT item_id FROM claims WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT ItemID FROM claim WHERE id = ?");
         $stmt->execute([$claimId]);
         $claim = $stmt->fetch();
 
@@ -59,10 +59,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             exit;
         }
 
-        $itemId = (int)$claim['item_id'];
+        $itemId = (int)$claim['ItemID'];
 
         // Update claim status
-        $upd = $pdo->prepare("UPDATE claims SET status = ? WHERE id = ?");
+        $upd = $pdo->prepare("UPDATE claim SET status = ? WHERE id = ?");
         $upd->execute([$newStatus, $claimId]);
 
         // Automatically sync the item's overall color/status
@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $pdo->commit();
         echo json_encode([
             'success' => true,
-            'item_id' => $itemId,
+            'ItemID' => $itemId,
             'item_status' => $updatedItemStatus,
             'message' => "Claim status updated to $newStatus."
         ]);
@@ -89,16 +89,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // ============================================================================
 $feedbackMsg = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_item') {
-    $itemName         = trim($_POST['item_name'] ?? '');
-    $location         = trim($_POST['location'] ?? '');
-    $specificLocation = trim($_POST['specific_location'] ?? '');
+    $itemName         = trim($_POST['ItemName'] ?? '');
+    $location         = trim($_POST['LocationName'] ?? ''); // Changed from 'location' to 'LocationName' to match the form input name
+    $specificLocation = trim($_POST['Campus'] ?? ''); // Changed from 'specific_location' to 'Campus' to match the form input name
     $description      = trim($_POST['description'] ?? '');
     $imageUrl         = trim($_POST['image_url'] ?? '');
 
     if ($itemName !== '' && $location !== '') {
         try {
             $stmt = $pdo->prepare("
-                INSERT INTO items (item_name, location, specific_location, description, image_url, status)
+                INSERT INTO item (ItemName, LocationName, Campus, description, image_url, status) 
                 VALUES (?, ?, ?, ?, ?, 'unclaimed')
             ");
             $stmt->execute([$itemName, $location, $specificLocation, $description, $imageUrl]);
@@ -115,12 +115,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 try {
     // Order pending items first so admin sees active requests immediately
     $itemsStmt = $pdo->query("
-        SELECT * FROM items
+        SELECT * FROM item
         ORDER BY FIELD(status, 'pending', 'unclaimed', 'claimed'), id DESC
     ");
     $items = $itemsStmt->fetchAll();
 
-    $claimsStmt = $pdo->query("SELECT * FROM claims ORDER BY id ASC");
+    $claimsStmt = $pdo->query("SELECT * FROM claim ORDER BY id ASC");
     $allClaims = $claimsStmt->fetchAll();
 
     // Group claims by item_id
@@ -207,7 +207,7 @@ try {
                     }
 
                     // Build searchable text string (includes item info + all claimers)
-                    $searchBlob = strtolower($item['item_name'] . ' ' . $item['location'] . ' ' . $item['specific_location'] . ' ' . $item['description']);
+                    $searchBlob = strtolower($item['ItemID'] . ' ' . $item['location'] . ' ' . $item['specific_location'] . ' ' . $item['description']);
                     foreach ($itemClaims as $c) {
                         $searchBlob .= ' ' . strtolower($c['matric_no'] . ' ' . $c['claimer_name']);
                     }
@@ -218,7 +218,7 @@ try {
                         <div class="detail-image-frame">
                             <div class="detail-image-inner">
                                 <?php if (!empty($item['image_url'])): ?>
-                                    <img src="<?= e($item['image_url']) ?>" alt="<?= e($item['item_name']) ?>">
+                                    <img src="<?= e($item['image_url']) ?>" alt="<?= e($item['ItemID']) ?>">
                                 <?php else: ?>
                                     <span>image</span>
                                 <?php endif; ?>
@@ -227,13 +227,13 @@ try {
 
                         <div class="detail-info">
                             <div class="info-label">ITEM NAME :</div>
-                            <div class="info-value"><?= e($item['item_name']) ?></div>
+                            <div class="info-value"><?= e($item['ItemID']) ?></div>
 
                             <div class="info-label">LOCATION :</div>
-                            <div class="info-value"><?= e($item['location']) ?></div>
+                            <div class="info-value"><?= e($item['LocationID']) ?></div>
 
                             <div class="info-label">SPECIFIC LOCATION :</div>
-                            <div class="info-value"><?= e($item['specific_location'] ?: '-') ?></div>
+                            <div class="info-value"><?= e($item['Campus'] ?: '-') ?></div>
 
                             <div class="info-label">DESCRIPTION :</div>
                             <div class="info-value"><?= e($item['description'] ?: '-') ?></div>
@@ -269,8 +269,8 @@ try {
                                                     aria-label="Update claim status"
                                                     onchange="updateClaimStatus(<?= (int)$claim['id'] ?>, this.value)"
                                                 >
-                                                    <option value="ACCEPT"  <?= $claim['status'] === 'ACCEPT'  ? 'selected' : '' ?>>^ ACCEPT</option>
-                                                    <option value="REJECT"  <?= $claim['status'] === 'REJECT'  ? 'selected' : '' ?>>^ REJECT</option>
+                                                    <option value="ACCEPT"  <?= $claim['status'] === 'Approved'  ? 'selected' : '' ?>>^ ACCEPT</option>
+                                                    <option value="REJECT"  <?= $claim['status'] === 'REJECTED'  ? 'selected' : '' ?>>^ REJECT</option>
                                                     <option value="PENDING" <?= $claim['status'] === 'PENDING' ? 'selected' : '' ?>>^ PENDING</option>
                                                 </select>
                                             </td>

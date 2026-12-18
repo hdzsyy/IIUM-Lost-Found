@@ -16,7 +16,7 @@ require_once 'config.php';
  * - Else (none or all REJECT) -> item status = 'unclaimed' (Red)
  */
 function syncItemStatus(PDO $pdo, int $itemId): string {
-    $stmt = $pdo->prepare("SELECT status FROM claims WHERE item_id = ?");
+    $stmt = $pdo->prepare("SELECT status FROM claim WHERE item_id = ?");
     $stmt->execute([$itemId]);
     $statuses = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
@@ -27,7 +27,7 @@ function syncItemStatus(PDO $pdo, int $itemId): string {
         $newItemStatus = 'pending';
     }
 
-    $update = $pdo->prepare("UPDATE items SET status = ? WHERE id = ?");
+    $update = $pdo->prepare("UPDATE item SET status = ? WHERE id = ?");
     $update->execute([$newItemStatus, $itemId]);
     return $newItemStatus;
 }
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $claimId   = filter_input(INPUT_POST, 'claim_id', FILTER_VALIDATE_INT);
     $newStatus = $_POST['status'] ?? '';
 
-    if (!$claimId || !in_array($newStatus, ['PENDING', 'ACCEPT', 'REJECT'], true)) {
+    if (!$claimId || !in_array($newStatus, ['PENDING', 'APPROVED', 'REJECTED'], true)) {
         echo json_encode(['success' => false, 'message' => 'Invalid claim ID or status.']);
         exit;
     }
@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $pdo->beginTransaction();
 
         // Find parent item_id
-        $stmt = $pdo->prepare("SELECT item_id FROM claims WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT ItemID FROM claim WHERE id = ?");
         $stmt->execute([$claimId]);
         $claim = $stmt->fetch();
 
@@ -59,10 +59,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             exit;
         }
 
-        $itemId = (int)$claim['item_id'];
+        $itemId = (int)$claim['ItemID'];
 
         // Update claim status
-        $upd = $pdo->prepare("UPDATE claims SET status = ? WHERE id = ?");
+        $upd = $pdo->prepare("UPDATE claim SET status = ? WHERE id = ?");
         $upd->execute([$newStatus, $claimId]);
 
         // Automatically sync the item's overall color/status
