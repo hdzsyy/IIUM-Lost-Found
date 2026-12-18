@@ -6,6 +6,12 @@
  * provides live search, and allows users to submit claim requests.
  */
 
+/* // to show page is running or not
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+echo "PHP IS RUNNING! ";
+*/
+
 require_once 'config.php';
 
 $feedbackMsg = '';
@@ -13,30 +19,30 @@ $feedbackType = '';
 
 // Handle Claim Form Submission (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_claim') {
-    $itemId      = filter_input(INPUT_POST, 'itemId', FILTER_VALIDATE_INT);
+    $itemId      = filter_input(INPUT_POST, 'itemID', FILTER_VALIDATE_INT);
     $matricNo    = trim($_POST['matricNo'] ?? '');
-    $claimerName = trim($_POST['claimerName'] ?? ''); // dunno either need or not
+    $claimerName = trim($_POST['UserID'] ?? ''); // dunno either need or not // change from ClaimerName to UserID
 
     if ($itemId && $matricNo !== '' && $claimerName !== '') {
         try {
             $pdo->beginTransaction();
 
             // Verify item exists and is not already claimed
-            $checkStmt = $pdo->prepare("SELECT status FROM item WHERE ItemId = ?");
+            $checkStmt = $pdo->prepare("SELECT status FROM item WHERE ItemID = ?");
             $checkStmt->execute([$itemId]);
             $item = $checkStmt->fetch();
 
             if ($item && $item['status'] !== 'claimed') {
                 // Insert new pending claim
                 $insertStmt = $pdo->prepare("
-                    INSERT INTO claim (ItemID, matricNo, UserId, ClaimStatus)
+                    INSERT INTO claim (ItemID, matricNo, UserID, ClaimStatus)
                     VALUES (?, ?, ?, 'PENDING')
                 ");
                 $insertStmt->execute([$itemId, $matricNo, $claimerName]);
 
                 // Update item status to 'pending' (Yellow) if it was 'unclaimed' (Red)
                 if ($item['status'] === 'unclaimed') {
-                    $updateStmt = $pdo->prepare("UPDATE item SET status = 'pending' WHERE ItemId = ?");
+                    $updateStmt = $pdo->prepare("UPDATE item SET status = 'pending' WHERE ItemID = ?");
                     $updateStmt->execute([$itemId]);
                 }
 
@@ -67,18 +73,18 @@ try {
     if ($searchQuery !== '') {
         $stmt = $pdo->prepare("
             SELECT * FROM item
-            WHERE ItemName LIKE ? OR location LIKE ? OR description LIKE ?
-            ORDER BY ItemId ASC
+            WHERE ItemName LIKE ? OR LocationID LIKE ? OR Description LIKE ?
+            ORDER BY ItemID ASC
         ");
         $like = "%$searchQuery%";
         $stmt->execute([$like, $like, $like]);
     } else {
-        $stmt = $pdo->query("SELECT * FROM item ORDER BY ItemId ASC");
+        $stmt = $pdo->query("SELECT * FROM item ORDER BY ItemID ASC");
     }
     $items = $stmt->fetchAll();
 } catch (PDOException $e) {
     $items = [];
-    $feedbackMsg = "Unable to load items from the database.";
+    $feedbackMsg = "Database error: " . $e->getMessage(); // <-- temporarily show real error
     $feedbackType = "error";
 }
 ?>
@@ -151,16 +157,17 @@ try {
                 <?php foreach ($items as $item): ?>
                     <?php
                         $statusClass = 'status-unclaimed';
-                        if ($item['status'] === 'claimed') {
+                        if ($item['Status'] === 'claimed') {
                             $statusClass = 'status-claimed';
-                        } elseif ($item['status'] === 'pending') {
+                        } elseif ($item['Status'] === 'pending') {
                             $statusClass = 'status-pending';
                         }
                     ?>
                     <article
                         class="item-card <?= $statusClass ?>"
-                        data-search="<?= e(strtolower($item['ItemName'] . ' ' . $item['locationName'] . ' ' . $item['description'])) ?>"
+                        data-search="<?= e(strtolower($item['ItemName'] . ' ' . $item['LocationID'] . ' ' . $item['Description'])) ?>"
                     >
+                <!--line 168 problem-->
                         <!-- Image Frame -->
                         <div class="image-frame">
                             <div class="image-inner">
@@ -180,7 +187,7 @@ try {
                             </div>
                             <div class="detail-line">
                                 <span class="detail-label">LOCATION :</span>
-                                <span class="detail-value"><?= e($item['locationName']) ?></span>
+                                <span class="detail-value"><?= e($item['LocationID']) ?></span>
                             </div>
                             <?php if (!empty($item['Campus'])): ?> <!-- Display Campus instead of specific location -->
                                 <div class="detail-sub"><?= e($item['Campus']) ?></div>
@@ -188,11 +195,11 @@ try {
                         </div>
 
                         <!-- Claim Button (Hidden for Green / Claimed items, shown for Red & Yellow) -->
-                        <?php if ($item['status'] !== 'claimed'): ?>
+                        <?php if ($item['Status'] !== 'claimed'): ?>
                             <button
                                 type="button"
                                 class="btn-claim"
-                                onclick="openClaimModal(<?= (int)$item['id'] ?>, '<?= e(addslashes($item['ItemName'])) ?>')"
+                                onclick="openClaimModal(<?= (int)$item['ItemID'] ?>, '<?= e(addslashes($item['ItemName'])) ?>')"
                             >
                                 claim
                             </button>
