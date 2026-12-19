@@ -91,7 +91,6 @@ $feedbackMsg = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_item') {
     $itemName         = trim($_POST['ItemName'] ?? '');
     $location         = trim($_POST['LocationId'] ?? '');
-    $specificLocation = trim($_POST['specific_location'] ?? '');
     $description      = trim($_POST['Description'] ?? '');
     $imageUrl         = trim($_POST['image_url'] ?? '');
 
@@ -99,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         try {
             $stmt = $pdo->prepare("
                 INSERT INTO item (ItemName, LocationId, Description, image_url, Status)
-                VALUES (?, ?, ?,, ? 'unclaimed')
+                VALUES (?, ?, ?, ?, 'unclaimed')
             ");
             $stmt->execute([$itemName, $location, $specificLocation, $description, $imageUrl]);
             $feedbackMsg = "New item added successfully!";
@@ -115,8 +114,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 try {
     // Order pending items first so admin sees active requests immediately
     $itemsStmt = $pdo->query("
-        SELECT * FROM item
-        ORDER BY FIELD(Status, 'pending', 'unclaimed', 'claimed'), ItemID DESC
+        SELECT i.*, l.LocationName FROM item i
+        LEFT JOIN location l ON i.LocationId = l.LocationId
+        ORDER BY FIELD(i.Status, 'pending', 'unclaimed', 'claimed'), i.ItemID DESC
     ");
     $items = $itemsStmt->fetchAll();
 
@@ -209,7 +209,6 @@ try {
                     // Build searchable text string (includes item info + all claimers)
                     $searchBlob = strtolower($item['ItemName'] . ' ' . ($item['LocationName'] ?? '') . ' ' . $item['Description']);
                     foreach ($itemClaims as $c) {
-                        echo '<pre>'; var_dump($item); echo '</pre>'; exit;
                         $searchBlob .= ' ' . strtolower($c['matric_no'] . ' ' . $c['Name']);
                     }
                 ?>

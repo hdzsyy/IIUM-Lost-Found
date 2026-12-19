@@ -227,7 +227,7 @@ try {
             <h2 id="modalTitle">Claim Item</h2>
             <p class="modal-subtitle" id="modalItemName">Enter your details to request this item.</p>
 
-            <form method="POST" action="user.php">
+            <form method="POST" action="browser_user_page.php">
                 <input type="hidden" name="action" value="submit_claim">
                 <input type="hidden" name="item_id" id="modalItemId" value="">
 
