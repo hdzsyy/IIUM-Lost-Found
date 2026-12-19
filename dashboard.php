@@ -27,6 +27,11 @@ if(isset($_GET['delete'])) {
     $delClaims->execute();
     $delClaims->close();
 
+    $delNotif = $conn->prepare("DELETE FROM notification WHERE ItemID = ?");
+    $delNotif->bind_param("i", $deleteID);
+    $delNotif->execute();
+    $delNotif->close();
+
     $delStmt = $conn->prepare("DELETE FROM item WHERE ItemID = ? AND UserID = ?");
     $delStmt->bind_param("ii", $deleteID, $userID);
     $delStmt->execute();
@@ -45,7 +50,6 @@ if(isset($_POST['submit_report'])) {
     $dateLost = !empty($_POST['dateLost']) ? $_POST['dateLost'] : NULL;
     $dateFound = !empty($_POST['dateFound']) ? $_POST['dateFound'] : NULL;
 
-    // Handle image upload
     $imagePath = NULL;
     if(isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] === UPLOAD_ERR_OK) {
         $uploadDir = __DIR__ . '/uploads/';
@@ -99,6 +103,25 @@ $claimsStmt = $conn->prepare($claimsQuery);
 $claimsStmt->bind_param("i", $userID);
 $claimsStmt->execute();
 $claimsResult = $claimsStmt->get_result();
+
+// Fetch notifications for this user's Lost items
+$notifQuery = "SELECT n.NotificationID, n.Message, n.NotifStatus, n.NotifDate,
+                      i.ItemName, u.Name AS SenderName
+               FROM notification n
+               JOIN item i ON n.ItemID = i.ItemID
+               JOIN user u ON n.SenderUserID = u.UserID
+               WHERE i.UserID = ?
+               ORDER BY n.NotifDate DESC";
+$notifStmt = $conn->prepare($notifQuery);
+$notifStmt->bind_param("i", $userID);
+$notifStmt->execute();
+$notifResult = $notifStmt->get_result();
+
+// Auto-mark as Read AFTER fetching (so they still show as Unread on this load)
+$conn->query("UPDATE notification n 
+              JOIN item i ON n.ItemID = i.ItemID 
+              SET n.NotifStatus = 'Read' 
+              WHERE i.UserID = $userID AND n.NotifStatus = 'Unread'");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -114,7 +137,8 @@ $claimsResult = $claimsStmt->get_result();
         <h1>IIUM Lost & Found</h1>
         <div class="nav-links">
             <a href="dashboard.php" class="nav-link active">Dashboard</a>
-            <a href="browser_user_page.php" class="nav-link">Browse Items</a>
+            <a href="lost_items.php" class="nav-link">Lost Items</a>
+            <a href="browser_user_page.php" class="nav-link">Browse Found</a>
         </div>
         <div class="nav-right">
             <span>Welcome, <?php echo $_SESSION['user_name']; ?></span>
@@ -262,6 +286,41 @@ $claimsResult = $claimsStmt->get_result();
                 </table>
             <?php else: ?>
                 <p class="no-history">You haven't submitted any claims yet.</p>
+            <?php endif; ?>
+        </div>
+
+        <!-- Notifications Section -->
+        <div class="history-section" style="margin-top: 30px;">
+            <h2>Notifications (Found Your Lost Item?)</h2>
+            <?php if($notifResult->num_rows > 0): ?>
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Lost Item</th>
+                            <th>From</th>
+                            <th>Message</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php while($notif = $notifResult->fetch_assoc()): ?>
+                            <tr>
+                                <td><?php echo date('d M Y', strtotime($notif['NotifDate'])); ?></td>
+                                <td><?php echo htmlspecialchars($notif['ItemName']); ?></td>
+                                <td><?php echo htmlspecialchars($notif['SenderName']); ?></td>
+                                <td><?php echo nl2br(htmlspecialchars($notif['Message'])); ?></td>
+                                <td>
+                                    <span class="badge <?php echo strtolower($notif['NotifStatus']); ?>">
+                                        <?php echo $notif['NotifStatus']; ?>
+                                    </span>
+                                </td>
+                            </tr>
+                        <?php endwhile; ?>
+                    </tbody>
+                </table>
+            <?php else: ?>
+                <p class="no-history">No notifications yet.</p>
             <?php endif; ?>
         </div>
 

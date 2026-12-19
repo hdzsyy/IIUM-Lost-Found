@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 16, 2026 at 05:27 PM
+-- Generation Time: Dec 19, 2026 at 05:15 PM
 -- Server version: 10.11.19-MariaDB
 -- PHP Version: 8.5.13
 
@@ -118,6 +118,28 @@ INSERT INTO `location` (`LocationID`, `LocationName`, `Campus`) VALUES
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `notification`
+--
+
+CREATE TABLE `notification` (
+  `NotificationID` int(11) NOT NULL,
+  `ItemID` int(11) NOT NULL,
+  `SenderUserID` int(11) NOT NULL,
+  `Message` text NOT NULL,
+  `NotifStatus` enum('Unread','Read') DEFAULT 'Unread',
+  `NotifDate` timestamp NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `notification`
+--
+
+INSERT INTO `notification` (`NotificationID`, `ItemID`, `SenderUserID`, `Message`, `NotifStatus`, `NotifDate`) VALUES
+(1, 1, 2, 'i found this at the vending machine near cafeteria', 'Read', '2026-12-19 15:50:10');
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `user`
 --
 
@@ -135,7 +157,8 @@ CREATE TABLE `user` (
 --
 
 INSERT INTO `user` (`UserID`, `Name`, `Email`, `MatricNo`, `Password`, `Role`) VALUES
-(1, 'Test Student', 'test@student.iium.edu.my', '2112345', '$2y$12$TIFrctJ36UpKBWMkuh3yqex6VQW1HUVFru0N1YxrGUQfSOgS/jBNa', 'Admin');
+(1, 'Test Student', 'test@student.iium.edu.my', '2112345', '$2y$12$TIFrctJ36UpKBWMkuh3yqex6VQW1HUVFru0N1YxrGUQfSOgS/jBNa', 'Student'),
+(2, 'Hadzja Syaffea', 'meow@student.iium.edu.my', '2212345', '$2y$12$97bpDWtZklvzSITmN99yBe9Yqmmr5FqPOa4VXulD92I2xpphDhb3u', 'Student');
 
 --
 -- Indexes for dumped tables
@@ -169,6 +192,14 @@ ALTER TABLE `item`
 --
 ALTER TABLE `location`
   ADD PRIMARY KEY (`LocationID`);
+
+--
+-- Indexes for table `notification`
+--
+ALTER TABLE `notification`
+  ADD PRIMARY KEY (`NotificationID`),
+  ADD KEY `ItemID` (`ItemID`),
+  ADD KEY `SenderUserID` (`SenderUserID`);
 
 --
 -- Indexes for table `user`
@@ -207,10 +238,16 @@ ALTER TABLE `location`
   MODIFY `LocationID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
+-- AUTO_INCREMENT for table `notification`
+--
+ALTER TABLE `notification`
+  MODIFY `NotificationID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+--
 -- AUTO_INCREMENT for table `user`
 --
 ALTER TABLE `user`
-  MODIFY `UserID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `UserID` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- Constraints for dumped tables
@@ -230,6 +267,13 @@ ALTER TABLE `item`
   ADD CONSTRAINT `item_ibfk_1` FOREIGN KEY (`UserID`) REFERENCES `user` (`UserID`),
   ADD CONSTRAINT `item_ibfk_2` FOREIGN KEY (`LocationID`) REFERENCES `location` (`LocationID`),
   ADD CONSTRAINT `item_ibfk_3` FOREIGN KEY (`CategoryID`) REFERENCES `category` (`CategoryID`);
+
+--
+-- Constraints for table `notification`
+--
+ALTER TABLE `notification`
+  ADD CONSTRAINT `notification_ibfk_1` FOREIGN KEY (`ItemID`) REFERENCES `item` (`ItemID`),
+  ADD CONSTRAINT `notification_ibfk_2` FOREIGN KEY (`SenderUserID`) REFERENCES `user` (`UserID`);
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

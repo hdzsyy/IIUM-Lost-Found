@@ -239,3 +239,7 @@ body {
 .badge.pending  { background: #f39c12; color: #ffffff; }
 .badge.approved { background: #2ecc71; color: #ffffff; }
 .badge.rejected { background: #e74c3c; color: #ffffff; }
+
+/* Notification Status Badges */
+.badge.unread { background: #6c8ae4; color: #ffffff; }
+.badge.read   { background: #d4dce8; color: #2c3e50; }
