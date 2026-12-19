@@ -148,7 +148,7 @@ $itemsResult = $conn->query($itemsQuery);
                                 <?php echo htmlspecialchars($row['Email']); ?><br>
                                 <small><?php echo htmlspecialchars($row['MatricNo'] ?? '-'); ?></small>
                             </td>
-                            <td><?php echo nl2br(htmlspecialchars($row['Remarks'])); ?></td>
+                            <td><?php echo nl2br(htmlspecialchars($row['Remarks'] ?? '')); ?></td>
                             <td><?php echo date('d M Y', strtotime($row['ClaimDate'])); ?></td>
                             <td>
                                 <form method="POST" style="display:inline;">

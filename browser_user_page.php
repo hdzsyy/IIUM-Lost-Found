@@ -10,7 +10,7 @@
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 echo "PHP IS RUNNING! ";
-*/
+
 
 require_once 'config.php';
 
@@ -35,10 +35,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if ($item && $item['status'] !== 'claimed') {
                 // Insert new pending claim
                 $insertStmt = $pdo->prepare("
-                    INSERT INTO claim (ItemID, matricNo, UserID, ClaimStatus)
-                    VALUES (?, ?, ?, 'PENDING')
+                    INSERT INTO claim (ItemID, UserID, ClaimStatus)
+                    VALUES (?, ?, 'PENDING')
                 ");
-                $insertStmt->execute([$itemId, $matricNo, $claimerName]);
+                if ($insertStmt->execute([$itemId, $userId])) {
+                // 2. Save or update matricNo in the user table
+                $updateUserStmt = $pdo->prepare("
+                UPDATE user 
+                SET matricNo = ? 
+                WHERE UserID = ?
+                ");
+                $updateUserStmt->execute([$matricNo, $userId]);
+                $_SESSION['claim_submitted'] = true;
+                header('Location: browser_user_page.php'); 
+                exit;
+                }
 
                 // Update item status to 'pending' (Yellow) if it was 'unclaimed' (Red)
                 if ($item['status'] === 'unclaimed') {
@@ -92,6 +103,151 @@ try {
     $feedbackType = "error";
 }
 ?>
+
+<?php
+// Ensure session_start() and your database connection ($pdo) are already loaded above this
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_claim'])) {
+    $itemId   = $_POST['item_id'] ?? null;
+    $matricNo = trim($_POST['matricNo'] ?? '');
+    $userId   = $_SESSION['user_id'] ?? $_SESSION['UserID'] ?? null; // match your login session key
+
+    if ($itemId && $userId) {
+        // 1. Fetch the item to check its status
+        $stmt = $pdo->prepare("SELECT * FROM item WHERE ItemID = ?");
+        $stmt->execute([$itemId]);
+        $item = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        // 2. Check if item exists and isn't already claimed
+        $status = strtolower($item['status'] ?? $item['Status'] ?? '');
+        if ($item && $status !== 'claimed') {
+            // 3. Insert new pending claim into `claim` table
+            $insertStmt = $pdo->prepare("
+                INSERT INTO claim (ItemID, UserID, ClaimStatus)
+                VALUES (?, ?, 'PENDING')
+            ");
+
+            if ($insertStmt->execute([$itemId, $userId])) {
+                // 4. Save matricNo into `user` table (if provided)
+                if (!empty($matricNo)) {
+                    $updateUserStmt = $pdo->prepare("
+                        UPDATE user 
+                        SET matricNo = ? 
+                        WHERE UserID = ?
+                    ");
+                    $updateUserStmt->execute([$matricNo, $userId]);
+                }
+
+                // 5. Set flash flag and redirect back to avoid duplicate resubmit on refresh
+                $_SESSION['claim_submitted'] = true;
+                header('Location: browser_user_page.php');
+                exit;
+            }
+        }
+    }
+}
+*/
+
+require_once 'config.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$feedbackMsg = '';
+$feedbackType = '';
+
+// Handle Claim Form Submission (POST)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submit_claim') {
+    $itemId   = filter_input(INPUT_POST, 'item_id', FILTER_VALIDATE_INT);
+    $matricNo = trim($_POST['matric_no'] ?? '');
+    $userId   = $_SESSION['user_id'] ?? $_SESSION['UserID'] ?? null; // Logged-in user ID
+
+    if ($itemId && $matricNo !== '' && $userId) {
+        try {
+            $pdo->beginTransaction();
+
+            // Verify item exists and is not already claimed
+            $checkStmt = $pdo->prepare("SELECT Status FROM item WHERE ItemID = ?");
+            $checkStmt->execute([$itemId]);
+            $item = $checkStmt->fetch(PDO::FETCH_ASSOC);
+
+            $currentStatus = strtolower($item['Status'] ?? '');
+
+            if ($item && $currentStatus !== 'claimed') {
+                // 1. Insert new pending claim
+                $insertStmt = $pdo->prepare("
+                    INSERT INTO claim (ItemID, UserID, ClaimStatus,Remarks)
+                    VALUES (?, ?, 'PENDING', ?)
+                ");
+                $insertStmt->execute([$itemId, $userId, $remarks]); // Add remarks if needed ()
+
+                // 2. Save/update matricNo in the user table
+                $updateUserStmt = $pdo->prepare("
+                    UPDATE user 
+                    SET matricNo = ? 
+                    WHERE UserID = ?
+                ");
+                $updateUserStmt->execute([$matricNo, $userId]);
+
+                // 3. Update item status to 'pending' (Yellow) if it was 'unclaimed' (Red)
+                if ($currentStatus === 'unclaimed') {
+                    $updateStmt = $pdo->prepare("UPDATE item SET Status = 'pending' WHERE ItemID = ?");
+                    $updateStmt->execute([$itemId]);
+                }
+
+                // 4. COMMIT BEFORE redirecting!
+                $pdo->commit();
+
+                $_SESSION['claim_submitted'] = true;
+                header('Location: browser_user_page.php');
+                exit;
+            } else {
+                $pdo->rollBack();
+                $feedbackMsg = "This item has already been claimed or does not exist.";
+                $feedbackType = "error";
+            }
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $feedbackMsg = "Database error: " . $e->getMessage();
+            $feedbackType = "error";
+        }
+    } else {
+        $feedbackMsg = "Missing item ID, Matric No, or login session. Please try again.";
+        $feedbackType = "error";
+    }
+}
+
+// Fetch all items (supports optional PHP search query as well as live JS search)
+$searchQuery = trim($_GET['search'] ?? '');
+try {
+    if ($searchQuery !== '') {
+        $stmt = $pdo->prepare("
+            SELECT i.*, l.LocationName FROM item i
+            LEFT JOIN location AS l ON i.LocationID = l.LocationID
+            WHERE i.ItemName LIKE ? OR l.LocationName LIKE ? OR i.Description LIKE ?
+            ORDER BY i.ItemID ASC
+        ");
+        $like = "%$searchQuery%";
+        $stmt->execute([$like, $like, $like]);
+    } else {
+        $stmt = $pdo->query("SELECT i.*, l.LocationName
+                            FROM item AS i
+                            LEFT JOIN location AS l ON i.LocationID = l.LocationID
+                            ORDER BY i.ItemID ASC");
+    }
+    $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    $items = [];
+    $feedbackMsg = "Database error: " . $e->getMessage();
+    $feedbackType = "error";
+}
+
+?>
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -193,9 +349,6 @@ try {
                                 <span class="detail-label">LOCATION :</span>
                                 <span class="detail-value"><?= e($item['LocationName'] ?? '') ?></span>
                             </div>
-                            <?php if (!empty($item['Campus'])): ?> <!-- Display Campus instead of specific location -->
-                                <div class="detail-sub"><?= e($item['Campus']) ?></div>
-                            <?php endif; ?>
                         </div>
 
                         <!-- Claim Button (Hidden for Green / Claimed items, shown for Red & Yellow) -->
@@ -214,20 +367,21 @@ try {
         </section>
     </main>
 
-    <!-- Bottom-Right Status Legend -->
+    <!-- Bottom-Right Status Legend 
     <aside class="status-legend">
         <div>red - still not claim</div>
         <div>green - claimed</div>
         <div>yellow - pending request</div>
     </aside>
-
+    -->
+    
     <!-- Claim Request Modal -->
     <div class="modal-overlay" id="claimModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-card">
             <h2 id="modalTitle">Claim Item</h2>
             <p class="modal-subtitle" id="modalItemName">Enter your details to request this item.</p>
 
-            <form method="POST" action="browser_user_page.php">
+            <form method="POST" action="">
                 <input type="hidden" name="action" value="submit_claim">
                 <input type="hidden" name="item_id" id="modalItemId" value="">
 
@@ -241,6 +395,11 @@ try {
                     <input type="text" id="claimerName" name="claimer_name" placeholder="e.g., Ahmad Danial" required>
                 </div>
 
+                <div class="form-group">
+                    <label for="remarks">REMARKS (optional)</label>
+                    <textarea id="remarks" name="remarks" placeholder="Any additional information..."></textarea>
+                </div>
+
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeClaimModal()">Cancel</button>
                     <button type="submit" class="btn-submit">Submit Claim</button>
@@ -248,6 +407,13 @@ try {
             </form>
         </div>
     </div>
+
+    <?php if (!empty($_SESSION['claim_submitted'])): ?>
+    <?php unset($_SESSION['claim_submitted']); ?>
+    <script>
+        alert("Claim submitted successfully! Please note this is not an approval yet. Your claim is pending review by the admin.");
+    </script>
+    <?php endif; ?>
 
 </body>
 </html>

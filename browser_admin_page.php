@@ -16,7 +16,10 @@ require_once 'config.php';
  * - Else (none or all REJECT) -> item status = 'unclaimed' (Red)
  */
 function syncItemStatus(PDO $pdo, int $itemId): string {
-    $stmt = $pdo->prepare("SELECT ClaimStatus FROM claim WHERE ItemID = ?");
+    $stmt = $pdo->prepare("SELECT c.*, u.MatricNo, u.Name
+                            FROM claim c
+                            LEFT JOIN user u ON c.UserID = u.UserID
+                            WHERE c.ItemID = ?");
     $stmt->execute([$itemId]);
     $statuses = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
@@ -49,7 +52,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $pdo->beginTransaction();
 
         // Find parent item_id
-        $stmt = $pdo->prepare("SELECT ItemID FROM claim WHERE ClaimID = ?");
+        $stmt = $pdo->prepare("SELECT c.*, u.MatricNo, u.Name
+                                FROM claim c
+                                LEFT JOIN user u ON c.UserID = u.UserID 
+                                WHERE ClaimID = ?");
         $stmt->execute([$claimId]);
         $claim = $stmt->fetch();
 
@@ -120,7 +126,10 @@ try {
     ");
     $items = $itemsStmt->fetchAll();
 
-    $claimsStmt = $pdo->query("SELECT * FROM claim ORDER BY ClaimID ASC");
+    $claimsStmt = $pdo->query("SELECT c.*, u.MatricNo, u.Name
+                                FROM claim c
+                                LEFT JOIN user u ON c.UserID = u.UserID 
+                                ORDER BY ClaimID ASC");
     $allClaims = $claimsStmt->fetchAll();
 
     // Group claims by item_id
@@ -209,7 +218,7 @@ try {
                     // Build searchable text string (includes item info + all claimers)
                     $searchBlob = strtolower($item['ItemName'] . ' ' . ($item['LocationName'] ?? '') . ' ' . $item['Description']);
                     foreach ($itemClaims as $c) {
-                        $searchBlob .= ' ' . strtolower($c['matric_no'] . ' ' . $c['Name']);
+                        $searchBlob .= ' ' . strtolower(($c['MatricNo'] ?? '') . ' ' . ($c['Name'] ?? ''));
                     }
                 ?>
                 <section class="admin-item-block" data-search="<?= e($searchBlob) ?>">
@@ -258,17 +267,19 @@ try {
                                     <?php foreach ($itemClaims as $index => $claim): ?>
                                         <tr>
                                             <td class="col-no"><?= $index + 1 ?></td>
-                                            <td class="col-matric"><?= e($claim['MatricNo']) ?></td>
-                                            <td class="col-name"><?= e($claim['Name']) ?></td>
+                                            
+                                            <td class="col-matric"><?= e($claim['MatricNo'] ?? '') ?></td>
+                                            <td class="col-name"><?= e($claim['Name'] ?? '') ?></td>
                                             <td class="col-status">
                                                 <select
                                                     class="status-select"
                                                     aria-label="Update claim status"
                                                     onchange="updateClaimStatus(<?= (int)$claim['id'] ?>, this.value)"
                                                 >
-                                                    <option value="ACCEPT"  <?= $claim['ClaimStatus'] === 'ACCEPT'  ? 'selected' : '' ?>>^ ACCEPT</option>
-                                                    <option value="REJECT"  <?= $claim['ClaimStatus'] === 'REJECT'  ? 'selected' : '' ?>>^ REJECT</option>
-                                                    <option value="PENDING" <?= $claim['ClaimStatus'] === 'PENDING' ? 'selected' : '' ?>>^ PENDING</option>
+                                                    <option value="PENDING" <?= $claim['ClaimStatus'] === 'PENDING' ? 'selected' : '' ?>>PENDING</option>
+                                                    <option value="ACCEPT"  <?= $claim['ClaimStatus'] === 'ACCEPT'  ? 'selected' : '' ?>>ACCEPT</option>
+                                                    <option value="REJECT"  <?= $claim['ClaimStatus'] === 'REJECT'  ? 'selected' : '' ?>>REJECT</option>
+                                                    
                                                 </select>
                                             </td>
                                         </tr>
@@ -282,12 +293,13 @@ try {
         <?php endif; ?>
     </main>
 
-    <!-- Bottom-Right Legend -->
+    <!-- Bottom-Right Legend 
     <aside class="status-legend">
         <div>red - still not claim</div>
         <div>green - claimed</div>
         <div>yellow - pending request</div>
     </aside>
+    -->
 
     <!-- Toast Notification -->
     <div class="toast" id="toastBox"></div>
@@ -308,12 +320,12 @@ try {
                     <label for="addLocation">LOCATION</label>
                     <input type="text" id="addLocation" name="location" required>
                 </div>
-
+                <!--
                 <div class="form-group">
                     <label for="addSpecificLocation">SPECIFIC LOCATION</label>
                     <input type="text" id="addSpecificLocation" name="specific_location">
                 </div>
-
+                -->
                 <div class="form-group">
                     <label for="addDescription">DESCRIPTION</label>
                     <textarea id="addDescription" name="description" rows="2"></textarea>

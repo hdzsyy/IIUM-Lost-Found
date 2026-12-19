@@ -379,7 +379,7 @@
             outline: 2px solid #111111;
         }
 
-        /* Bottom-Right Legend */
+        /* Bottom-Right Legend 
         .status-legend {
             position: fixed;
             bottom: 14px;
@@ -393,7 +393,7 @@
             color: #111111;
             border: 1px solid #e5e7eb;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-        }
+        }*/
 
         /* Toast Notification (Replaces alert()) */
         .toast {
