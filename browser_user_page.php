@@ -227,7 +227,7 @@ try {
         $stmt = $pdo->prepare("
             SELECT i.*, l.LocationName FROM item i
             LEFT JOIN location AS l ON i.LocationID = l.LocationID
-            WHERE i.ItemName LIKE ? OR l.LocationName LIKE ? OR i.Description LIKE ?
+            WHERE i.Status = 'Found' AND (i.ItemName LIKE ? OR l.LocationName LIKE ? OR i.Description LIKE ?)
             ORDER BY i.ItemID ASC
         ");
         $like = "%$searchQuery%";
@@ -236,6 +236,7 @@ try {
         $stmt = $pdo->query("SELECT i.*, l.LocationName
                             FROM item AS i
                             LEFT JOIN location AS l ON i.LocationID = l.LocationID
+                            WHERE i.Status = 'Found'
                             ORDER BY i.ItemID ASC");
     }
     $items = $stmt->fetchAll(PDO::FETCH_ASSOC);

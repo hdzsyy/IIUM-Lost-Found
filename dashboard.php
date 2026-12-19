@@ -250,7 +250,7 @@ $claimsResult = $claimsStmt->get_result();
                             <tr>
                                 <td><?php echo date('d M Y', strtotime($claim['ClaimDate'])); ?></td>
                                 <td><?php echo htmlspecialchars($claim['ItemName']); ?></td>
-                                <td><?php echo nl2br(htmlspecialchars($claim['Remarks'])); ?></td>
+                                <td><?php echo nl2br(htmlspecialchars($claim['Remarks'] ?? '')); ?></td>
                                 <td>
                                     <span class="badge <?php echo strtolower($claim['ClaimStatus']); ?>">
                                         <?php echo $claim['ClaimStatus']; ?>
