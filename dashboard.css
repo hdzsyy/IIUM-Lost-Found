@@ -234,3 +234,8 @@ body {
 }
 .action-btn.edit { background: #6c8ae4; }
 .action-btn.delete { background: #e74c3c; }
+
+/* Claim Status Badges */
+.badge.pending  { background: #f39c12; color: #ffffff; }
+.badge.approved { background: #2ecc71; color: #ffffff; }
+.badge.rejected { background: #e74c3c; color: #ffffff; }
