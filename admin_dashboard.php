@@ -5,7 +5,7 @@ session_start();
 require_once 'config.php';
 
 // Security: only Admin can access
-if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Staff') { // change 'Staff' to 'Admin'
+if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') { // change 'Staff' to 'Admin'
     header("Location: index.php");
     exit();
 }
