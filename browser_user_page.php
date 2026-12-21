@@ -81,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submi
     }
 }
 
-// Fetch all found items
+// Fetch all found / unclaimed / pending items
 $searchQuery = trim($_GET['search'] ?? '');
 try {
     if ($searchQuery !== '') {
@@ -90,7 +90,7 @@ try {
             FROM item AS i
             LEFT JOIN location AS l ON i.LocationID = l.LocationID
             LEFT JOIN category AS c ON i.CategoryID = c.CategoryID
-            WHERE i.Status = 'Found'
+            WHERE LOWER(i.Status) IN ('found', 'unclaimed', 'pending')
               AND (i.ItemName LIKE ? OR l.LocationName LIKE ? OR i.Description LIKE ? OR c.CategoryName LIKE ?)
             ORDER BY i.ItemID ASC
         ");
@@ -102,7 +102,7 @@ try {
             FROM item AS i
             LEFT JOIN location AS l ON i.LocationID = l.LocationID
             LEFT JOIN category AS c ON i.CategoryID = c.CategoryID
-            WHERE i.Status = 'Found'
+            WHERE LOWER(i.Status) IN ('found', 'unclaimed', 'pending')
             ORDER BY i.ItemID ASC
         ");
     }

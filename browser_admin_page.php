@@ -10,12 +10,18 @@ if (!function_exists('e')) {
     }
 }
 
+// Security: only Admin can access
+if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') { // change 'Staff' to 'Admin'
+    header("Location: index.php");
+    exit();
+}
+
 function syncItemStatus(PDO $pdo, int $itemId): string {
     $stmt = $pdo->prepare("SELECT ClaimStatus FROM claim WHERE ItemID = ?");
     $stmt->execute([$itemId]);
     $statuses = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
-    $newItemStatus = 'unclaimed';
+    $newItemStatus = 'Found'; // Default status if no claims exist
     if (in_array('APPROVED', $statuses, true)) {
         $newItemStatus = 'claimed';
     } elseif (in_array('PENDING', $statuses, true)) {
@@ -109,6 +115,7 @@ try {
         FROM item i
         LEFT JOIN location l ON i.LocationId = l.LocationId
         LEFT JOIN category c ON i.CategoryID = c.CategoryID
+        WHERE LOWER(i.Status) IN ('found', 'unclaimed', 'pending')
         ORDER BY FIELD(i.Status, 'pending', 'unclaimed', 'claimed'), i.ItemID DESC
     ");
     $items = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -161,7 +168,7 @@ try {
             background: #e0e7ff;
             color: #3730a3;
         }
-        .status-badge.status-unclaimed { background: #ffe5e5; color: #d92d20; }
+        /*.status-badge.status-unclaimed { background: #ffe5e5; color: #d92d20; }
         .status-badge.status-pending   { background: #fff8db; color: #a37f00; }
         .status-badge.status-claimed   { background: #dcfce7; color: #166534; }
 
@@ -188,7 +195,7 @@ try {
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #8a94a6;
+            color: #e2e2e2;
             font-size: 0.85rem;
         }
         .detail-modal-img img {
@@ -214,7 +221,7 @@ try {
         }
         .admin-page-top h2 {
             margin: 0;
-            color: #2c3e50;
+            color: #e2e2e2;
             font-size: 26px;
         }
         @media (max-width: 600px) {
@@ -234,8 +241,8 @@ try {
     <h1>IIUM Lost & Found</h1>
     <div class="nav-links">
         <a href="admin_dashboard.php" class="nav-link">Dashboard</a>
-        <a href="lost_items.php" class="nav-link">Lost Items</a>
-        <a href="browser_user_page.php" class="nav-link">Browse Found</a>
+        <!--<a href="lost_items.php" class="nav-link">Lost Items</a>
+        <a href="browser_user_page.php" class="nav-link">Browse Found</a>-->
         <a href="browser_admin_page.php" class="nav-link active">Admin Panel</a>
     </div>
     <div class="nav-right">
@@ -246,10 +253,10 @@ try {
 
 <div class="page-wrapper">
 
-    <div class="admin-page-top">
+    <!--<div class="admin-page-top">
         <h2>Manage Items & Claims</h2>
         <button type="button" class="btn-submit" onclick="openAddModal()">+ Add Item</button>
-    </div>
+    </div>-->
 
     <!-- Search Bar -->
     <div class="lost-search">
@@ -432,7 +439,11 @@ function escapeHtml(str) {
     return div.innerHTML;
 }
 
+let activeItemData = null; // keeps track of the currently opened item
+
 function openDetailModal(item) {
+    activeItemData = item;
+
     const imgBox = document.getElementById('dmImage');
     if (item.image) {
         imgBox.innerHTML = `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.ItemName)}">`;
@@ -472,6 +483,59 @@ function openDetailModal(item) {
     detailModal.style.display = 'flex';
 }
 
+function updateClaimStatus(claimId, newStatus) {
+    const formData = new FormData();
+    formData.append('action', 'update_claim_status');
+    formData.append('ClaimID', claimId);
+    formData.append('ClaimStatus', newStatus);
+
+    fetch('browser_admin.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showToast(data.message);
+
+            // Update the claim status in memory so reopening the modal remembers it
+            if (activeItemData && activeItemData.claims) {
+                const targetClaim = activeItemData.claims.find(c => Number(c.ClaimID) === Number(claimId));
+                if (targetClaim) {
+                    targetClaim.ClaimStatus = newStatus;
+                }
+                activeItemData.Status = data.Status.toUpperCase();
+                activeItemData.statusClass = 'status-' + data.Status;
+            }
+
+            // Update the card badge and modal badge
+            const cardBadge = document.getElementById('badge-' + data.ItemID);
+            const modalBadge = document.getElementById('dmBadge');
+            const newClass = 'status-badge status-' + data.Status;
+            if (cardBadge) {
+                cardBadge.textContent = data.Status.toUpperCase();
+                cardBadge.className = newClass;
+            }
+            if (modalBadge) {
+                modalBadge.textContent = data.Status.toUpperCase();
+                modalBadge.className = newClass;
+            }
+
+            // Keep the card's onclick payload in sync even after closing the modal
+            const cardEl = document.querySelector(`.admin-card[data-item-id="${data.ItemID}"]`);
+            if (cardEl && activeItemData) {
+                cardEl.onclick = () => openDetailModal(activeItemData);
+            }
+        } else {
+            showToast(data.message || 'Update failed.');
+        }
+    })
+    .catch(() => showToast('Network error while updating claim status.'));
+}
+
+    detailModal.style.display = 'flex';
+}
+
 function closeDetailModal() {
     detailModal.style.display = 'none';
 }
@@ -503,7 +567,16 @@ function updateClaimStatus(claimId, newStatus) {
     .then(data => {
         if (data.success) {
             showToast(data.message);
-            // Update the card's status pill badge live
+            // Update the claim status in memory so reopening the modal remembers it
+            if (activeItemData && activeItemData.claims) {
+                const targetClaim = activeItemData.claims.find(c => Number(c.ClaimID) === Number(claimId));
+                if (targetClaim) {
+                    targetClaim.ClaimStatus = newStatus;
+                }
+                activeItemData.Status = data.Status.toUpperCase();
+                activeItemData.statusClass = 'status-' + data.Status;
+            }
+            // Update the card badge and modal badge
             const cardBadge = document.getElementById('badge-' + data.ItemID);
             const modalBadge = document.getElementById('dmBadge');
             const newClass = 'status-badge status-' + data.Status;
@@ -514,6 +587,12 @@ function updateClaimStatus(claimId, newStatus) {
             if (modalBadge) {
                 modalBadge.textContent = data.Status.toUpperCase();
                 modalBadge.className = newClass;
+            }
+
+            // Keep the card's onclick payload in sync even after closing the modal
+            const cardEl = document.querySelector(`.admin-card[data-item-id="${data.ItemID}"]`);
+            if (cardEl && activeItemData) {
+                cardEl.onclick = () => openDetailModal(activeItemData);
             }
         } else {
             showToast(data.message || 'Update failed.');
