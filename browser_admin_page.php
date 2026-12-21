@@ -1,30 +1,22 @@
 <?php
-/**
- * admin.php
- * BROWSER (admin) Page
- * Displays item details inside a color-coded card (Red/Green/Yellow)
- * and the "CLAIMED BY :" table with interactive ACCEPT / REJECT / PENDING status controls.
- * Also supports AJAX status updates and adding new items.
- */
-
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+session_start();
 require_once 'config.php';
 
-/**
- * Helper: Recalculate an item's status based on its claims.
- * - If any claim is 'ACCEPT'  -> item status = 'claimed' (Green)
- * - Else if any is 'PENDING'  -> item status = 'pending' (Yellow)
- * - Else (none or all REJECT) -> item status = 'unclaimed' (Red)
- */
+if (!function_exists('e')) {
+    function e($s) {
+        return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8');
+    }
+}
+
 function syncItemStatus(PDO $pdo, int $itemId): string {
-    $stmt = $pdo->prepare("SELECT c.*, u.MatricNo, u.Name
-                            FROM claim c
-                            LEFT JOIN user u ON c.UserID = u.UserID
-                            WHERE c.ItemID = ?");
+    $stmt = $pdo->prepare("SELECT ClaimStatus FROM claim WHERE ItemID = ?");
     $stmt->execute([$itemId]);
     $statuses = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
     $newItemStatus = 'unclaimed';
-    if (in_array('ACCEPT', $statuses, true)) {
+    if (in_array('APPROVED', $statuses, true)) {
         $newItemStatus = 'claimed';
     } elseif (in_array('PENDING', $statuses, true)) {
         $newItemStatus = 'pending';
@@ -36,9 +28,9 @@ function syncItemStatus(PDO $pdo, int $itemId): string {
 }
 
 // ============================================================================
-// 1. Handle AJAX Status Update (ACCEPT / REJECT / PENDING)
+// 1. Handle AJAX Status Update (PENDING / APPROVED / REJECTED)
 // ============================================================================
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_claim_status') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_claim_status') {
     header('Content-Type: application/json');
     $claimId   = filter_input(INPUT_POST, 'ClaimID', FILTER_VALIDATE_INT);
     $newStatus = $_POST['ClaimStatus'] ?? '';
@@ -51,13 +43,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     try {
         $pdo->beginTransaction();
 
-        // Find parent item_id
-        $stmt = $pdo->prepare("SELECT c.*, u.MatricNo, u.Name
-                                FROM claim c
-                                LEFT JOIN user u ON c.UserID = u.UserID 
-                                WHERE ClaimID = ?");
+        $stmt = $pdo->prepare("SELECT ItemID FROM claim WHERE ClaimID = ?");
         $stmt->execute([$claimId]);
-        $claim = $stmt->fetch();
+        $claim = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$claim) {
             $pdo->rollBack();
@@ -67,18 +55,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         $itemId = (int)$claim['ItemID'];
 
-        // Update claim status
         $upd = $pdo->prepare("UPDATE claim SET ClaimStatus = ? WHERE ClaimID = ?");
         $upd->execute([$newStatus, $claimId]);
 
-        // Automatically sync the item's overall color/status
         $updatedItemStatus = syncItemStatus($pdo, $itemId);
 
         $pdo->commit();
         echo json_encode([
             'success' => true,
-            'ItemID' => $itemId,
-            'Status' => $updatedItemStatus,
+            'ItemID'  => $itemId,
+            'Status'  => $updatedItemStatus,
             'message' => "Claim status updated to $newStatus."
         ]);
     } catch (PDOException $e) {
@@ -94,11 +80,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 2. Handle Add New Item Form (POST)
 // ============================================================================
 $feedbackMsg = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_item') {
-    $itemName         = trim($_POST['ItemName'] ?? '');
-    $location         = trim($_POST['LocationId'] ?? '');
-    $description      = trim($_POST['Description'] ?? '');
-    $imageUrl         = trim($_POST['image_url'] ?? '');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_item') {
+    $itemName    = trim($_POST['item_name'] ?? '');
+    $location    = trim($_POST['location'] ?? '');
+    $description = trim($_POST['description'] ?? '');
+    $imageUrl    = trim($_POST['image_url'] ?? '');
 
     if ($itemName !== '' && $location !== '') {
         try {
@@ -106,10 +92,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 INSERT INTO item (ItemName, LocationId, Description, image_url, Status)
                 VALUES (?, ?, ?, ?, 'unclaimed')
             ");
-            $stmt->execute([$itemName, $location, $specificLocation, $description, $imageUrl]);
+            $stmt->execute([$itemName, $location, $description, $imageUrl]);
             $feedbackMsg = "New item added successfully!";
         } catch (PDOException $e) {
-            $feedbackMsg = "Error adding item.";
+            $feedbackMsg = "Error adding item: " . $e->getMessage();
         }
     }
 }
@@ -118,21 +104,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 3. Fetch All Items & Their Claims
 // ============================================================================
 try {
-    // Order pending items first so admin sees active requests immediately
     $itemsStmt = $pdo->query("
-        SELECT i.*, l.LocationName FROM item i
+        SELECT i.*, l.LocationName, l.Campus, c.CategoryName
+        FROM item i
         LEFT JOIN location l ON i.LocationId = l.LocationId
+        LEFT JOIN category c ON i.CategoryID = c.CategoryID
         ORDER BY FIELD(i.Status, 'pending', 'unclaimed', 'claimed'), i.ItemID DESC
     ");
-    $items = $itemsStmt->fetchAll();
+    $items = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $claimsStmt = $pdo->query("SELECT c.*, u.MatricNo, u.Name
-                                FROM claim c
-                                LEFT JOIN user u ON c.UserID = u.UserID 
-                                ORDER BY ClaimID ASC");
-    $allClaims = $claimsStmt->fetchAll();
+    $claimsStmt = $pdo->query("
+        SELECT c.ClaimID, c.ItemID, c.ClaimStatus, c.Remarks, u.MatricNo, u.Name
+        FROM claim c
+        LEFT JOIN user u ON c.UserID = u.UserID
+        ORDER BY c.ClaimID ASC
+    ");
+    $allClaims = $claimsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // Group claims by item_id
     $claimsByItem = [];
     foreach ($allClaims as $c) {
         $claimsByItem[$c['ItemID']][] = $c;
@@ -140,6 +128,7 @@ try {
 } catch (PDOException $e) {
     $items = [];
     $claimsByItem = [];
+    $feedbackMsg = "Database error: " . $e->getMessage();
 }
 ?>
 <!DOCTYPE html>
@@ -147,205 +136,401 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BROWSER (admin) - Lost & Found</title>
+    <title>Admin - Browse Items & Claims</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="dashboard.css?v=2">
+    <link rel="stylesheet" href="lost_items.css">
     <link rel="stylesheet" href="browser_admin.css">
-    <link rel="stylesheet" href="style.css"> 
-    <link rel="stylesheet" href="dashboard.css?v=2"> 
-    <script src="browser_admin.js" defer></script>
+    <style>
+        /* Compact white admin card adjustments */
+        .admin-card {
+            cursor: pointer;
+            position: relative;
+        }
+        .claim-count-pill {
+            display: inline-block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #4b5563;
+            background: #f1f5f9;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-top: 4px;
+        }
+        .claim-count-pill.has-claims {
+            background: #e0e7ff;
+            color: #3730a3;
+        }
+        .status-badge.status-unclaimed { background: #ffe5e5; color: #d92d20; }
+        .status-badge.status-pending   { background: #fff8db; color: #a37f00; }
+        .status-badge.status-claimed   { background: #dcfce7; color: #166534; }
+
+        /* Wide Detail Modal */
+        .detail-modal-card {
+            max-width: 780px;
+            width: 94%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .detail-modal-header {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+            margin-bottom: 22px;
+        }
+        .detail-modal-img {
+            width: 150px;
+            height: 115px;
+            border-radius: 12px;
+            background: #e6ecf5;
+            overflow: hidden;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #8a94a6;
+            font-size: 0.85rem;
+        }
+        .detail-modal-img img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .detail-modal-meta h2 {
+            margin: 6px 0 6px;
+            font-size: 1.25rem;
+            color: #2c3e50;
+        }
+        .detail-modal-meta p {
+            margin: 3px 0;
+            font-size: 0.9rem;
+            color: #4b5563;
+        }
+        .admin-page-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .admin-page-top h2 {
+            margin: 0;
+            color: #2c3e50;
+            font-size: 26px;
+        }
+        @media (max-width: 600px) {
+            .detail-modal-header {
+                flex-direction: column;
+            }
+            .detail-modal-img {
+                width: 100%;
+                height: 180px;
+            }
+        }
+    </style>
 </head>
 <body>
 
-    <nav class="navbar">
+<nav class="navbar">
     <h1>IIUM Lost & Found</h1>
     <div class="nav-links">
-        <a href="admin_dashboard.php" class="nav-link active">Dashboard</a>
-        <a href="browser_admin_page.php" class="nav-link">Browse Items</a>
+        <a href="admin_dashboard.php" class="nav-link">Dashboard</a>
+        <a href="lost_items.php" class="nav-link">Lost Items</a>
+        <a href="browser_user_page.php" class="nav-link">Browse Found</a>
+        <a href="browser_admin_page.php" class="nav-link active">Admin Panel</a>
     </div>
     <div class="nav-right">
-        <span>Welcome, <?php echo $_SESSION['user_name']; ?></span>
+        <span>Welcome, <?php echo e($_SESSION['user_name'] ?? 'Admin'); ?></span>
         <a href="admin_dashboard.php?logout=true" class="logout-btn">Logout</a>
     </div>
-    </nav>
+</nav>
 
-    <!-- Top Header 
-    <header class="top-header">
-        <h1>BROWSER (admin)</h1>
-        <div class="header-actions">
-            <button type="button" class="header-btn primary" onclick="openAddModal()">+ Add Item</button>
-            <a href="user.php" class="header-btn">User View &rarr;</a>
-        </div>
-    </header>
-    -->
+<div class="page-wrapper">
 
-    <!-- Main Container -->
-    <main class="container">
-        <!-- Search Bar -->
-        <div class="search-wrapper">
-            <div class="search-box">
-                <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="11" cy="11" r="7"></circle>
-                    <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
-                </svg>
-                <input
-                    type="text"
-                    id="adminSearchInput"
-                    placeholder="Search . . ."
-                    autocomplete="off"
-                >
-            </div>
-        </div>
+    <div class="admin-page-top">
+        <h2>Manage Items & Claims</h2>
+        <button type="button" class="btn-submit" onclick="openAddModal()">+ Add Item</button>
+    </div>
 
-        <?php if ($feedbackMsg !== ''): ?>
-            <div style="background:#dcfce7;color:#166534;padding:12px 18px;border-radius:12px;margin-bottom:20px;font-weight:600;text-align:center;">
-                <?= e($feedbackMsg) ?>
-            </div>
-        <?php endif; ?>
+    <!-- Search Bar -->
+    <div class="lost-search">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#6b7a90" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+        </svg>
+        <input type="text" id="adminSearchInput" placeholder="Search by item name, location, matric no, or claimer name..." autocomplete="off">
+    </div>
 
-        <!-- Admin Item & Claims List -->
-        <?php if (empty($items)): ?>
-            <p style="text-align:center;color:#64748b;padding:40px 0;">No items in the system yet. Click "+ Add Item" to create one.</p>
-        <?php else: ?>
+    <?php if ($feedbackMsg !== ''): ?>
+        <div class="alert-banner alert-success"><?php echo e($feedbackMsg); ?></div>
+    <?php endif; ?>
+
+    <?php if (empty($items)): ?>
+        <div class="empty-lost">No items in the system yet. Click "+ Add Item" to create one.</div>
+    <?php else: ?>
+        <div class="lost-grid" id="adminCardsGrid">
             <?php foreach ($items as $item): ?>
                 <?php
-                    $itemClaims = $claimsByItem[$item['ItemID']] ?? [];
+                    $itemId     = (int)$item['ItemID'];
+                    $itemClaims = $claimsByItem[$itemId] ?? [];
+                    $claimCount = count($itemClaims);
+                    $statusRaw  = strtolower($item['Status'] ?? 'unclaimed');
+
                     $statusClass = 'status-unclaimed';
-                    if ($item['Status'] === 'claimed') {
+                    if ($statusRaw === 'claimed') {
                         $statusClass = 'status-claimed';
-                    } elseif ($item['Status'] === 'pending') {
+                    } elseif ($statusRaw === 'pending') {
                         $statusClass = 'status-pending';
                     }
 
-                    // Build searchable text string (includes item info + all claimers)
-                    $searchBlob = strtolower($item['ItemName'] . ' ' . ($item['LocationName'] ?? '') . ' ' . $item['Description']);
+                    $imgSrc = !empty($item['ImagePath']) ? $item['ImagePath'] : ($item['image_url'] ?? '');
+
+                    // Searchable text (item + claimers)
+                    $searchBlob = strtolower(
+                        $item['ItemName'] . ' ' .
+                        ($item['LocationName'] ?? '') . ' ' .
+                        ($item['CategoryName'] ?? '') . ' ' .
+                        ($item['Description'] ?? '')
+                    );
                     foreach ($itemClaims as $c) {
                         $searchBlob .= ' ' . strtolower(($c['MatricNo'] ?? '') . ' ' . ($c['Name'] ?? ''));
                     }
+
+                    // Pack item + claims JSON for the detail modal
+                    $modalPayload = [
+                        'ItemID'       => $itemId,
+                        'ItemName'     => $item['ItemName'],
+                        'LocationName' => $item['LocationName'] ?? '-',
+                        'Campus'       => $item['Campus'] ?? '',
+                        'CategoryName' => $item['CategoryName'] ?? '-',
+                        'Description'  => $item['Description'] ?? '-',
+                        'Status'       => strtoupper($statusRaw),
+                        'statusClass'  => $statusClass,
+                        'image'        => $imgSrc,
+                        'claims'       => $itemClaims,
+                    ];
                 ?>
-                <section class="admin-item-block" data-search="<?= e($searchBlob) ?>">
-                    <!-- Color-Coded Item Detail Card -->
-                    <div class="detail-card <?= $statusClass ?>" id="item-card-<?= (int)$item['ItemID'] ?>">
-                        <div class="detail-image-frame">
-                            <div class="detail-image-inner">
-                                <?php if (!empty($item['image_url'])): ?>
-                                    <img src="<?= e($item['image_url']) ?>" alt="<?= e($item['ItemName']) ?>">
-                                <?php else: ?>
-                                    <span>image</span>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-
-                        <div class="detail-info">
-                            <div class="info-label">ITEM NAME :</div>
-                            <div class="info-value"><?= e($item['ItemName']) ?></div>
-
-                            <div class="info-label">LOCATION :</div>
-                            <div class="info-value"><?= e($item['LocationName'] ?? '') ?></div>
-
-                            <div class="info-label">DESCRIPTION :</div>
-                            <div class="info-value"><?= e($item['Description'] ?: '-') ?></div>
-                        </div>
+                <div
+                    class="lost-card admin-card"
+                    data-search="<?php echo e($searchBlob); ?>"
+                    data-item-id="<?php echo $itemId; ?>"
+                    onclick='openDetailModal(<?php echo htmlspecialchars(json_encode($modalPayload), ENT_QUOTES, "UTF-8"); ?>)'
+                >
+                    <div class="lost-image">
+                        <?php if ($imgSrc !== ''): ?>
+                            <img src="<?php echo e($imgSrc); ?>" alt="<?php echo e($item['ItemName']); ?>">
+                        <?php else: ?>
+                            No image
+                        <?php endif; ?>
                     </div>
-
-                    <!-- CLAIMED BY Table -->
-                    <div class="claimed-by-title">CLAIMED BY :</div>
-                    <div class="table-wrapper">
-                        <table class="claims-table">
-                            <thead>
-                                <tr>
-                                    <th class="col-no">NO.</th>
-                                    <th class="col-matric">MATRIC NO</th>
-                                    <th>NAME</th>
-                                    <th class="col-status">STATUS</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if (empty($itemClaims)): ?>
-                                    <tr>
-                                        <td colspan="4" style="color:#6b7280;padding:18px;">No claim requests submitted for this item yet.</td>
-                                    </tr>
-                                <?php else: ?>
-                                    <?php foreach ($itemClaims as $index => $claim): ?>
-                                        <tr>
-                                            <td class="col-no"><?= $index + 1 ?></td>
-                                            
-                                            <td class="col-matric"><?= e($claim['MatricNo'] ?? '') ?></td>
-                                            <td class="col-name"><?= e($claim['Name'] ?? '') ?></td>
-                                            <td class="col-status">
-                                                <select
-                                                    class="status-select"
-                                                    aria-label="Update claim status"
-                                                    onchange="updateClaimStatus(<?= (int)$claim['id'] ?>, this.value)"
-                                                >
-                                                    <option value="PENDING" <?= $claim['ClaimStatus'] === 'PENDING' ? 'selected' : '' ?>>PENDING</option>
-                                                    <option value="ACCEPT"  <?= $claim['ClaimStatus'] === 'ACCEPT'  ? 'selected' : '' ?>>ACCEPT</option>
-                                                    <option value="REJECT"  <?= $claim['ClaimStatus'] === 'REJECT'  ? 'selected' : '' ?>>REJECT</option>
-                                                    
-                                                </select>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
+                    <div class="lost-info">
+                        <span class="status-badge <?php echo $statusClass; ?>" id="badge-<?php echo $itemId; ?>">
+                            <?php echo e(strtoupper($statusRaw)); ?>
+                        </span>
+                        <h3 class="lost-name"><?php echo e($item['ItemName']); ?></h3>
+                        <p class="lost-meta">📍 <?php echo e($item['LocationName'] ?? '-'); ?><?php echo !empty($item['Campus']) ? ' · ' . e($item['Campus']) : ''; ?></p>
+                        <p class="lost-meta">🏷 <?php echo e($item['CategoryName'] ?? '-'); ?></p>
+                        <p class="lost-desc"><?php echo e($item['Description'] ?? ''); ?></p>
+                        <span class="claim-count-pill <?php echo $claimCount > 0 ? 'has-claims' : ''; ?>">
+                            <?php echo $claimCount === 0 ? 'No claims yet' : ($claimCount . ' Claim Request' . ($claimCount > 1 ? 's' : '')); ?>
+                        </span>
                     </div>
-                </section>
+                    <div class="lost-footer">
+                        <button type="button" class="btn-found">View Details & Claims</button>
+                    </div>
+                </div>
             <?php endforeach; ?>
-        <?php endif; ?>
-    </main>
+        </div>
+    <?php endif; ?>
+</div>
 
-    <!-- Bottom-Right Legend 
-    <aside class="status-legend">
-        <div>red - still not claim</div>
-        <div>green - claimed</div>
-        <div>yellow - pending request</div>
-    </aside>
-    -->
+<!-- Item Detail & Claims Modal -->
+<div class="modal-overlay" id="detailModal" style="display:none;">
+    <div class="modal-card detail-modal-card">
+        <div class="detail-modal-header">
+            <div class="detail-modal-img" id="dmImage">No image</div>
+            <div class="detail-modal-meta">
+                <span class="status-badge" id="dmBadge"></span>
+                <h2 id="dmTitle"></h2>
+                <p id="dmLocation"></p>
+                <p id="dmCategory"></p>
+                <p id="dmDescription"></p>
+            </div>
+        </div>
 
-    <!-- Toast Notification -->
-    <div class="toast" id="toastBox"></div>
+        <div class="claimed-by-title">CLAIMED BY :</div>
+        <div class="table-wrapper">
+            <table class="claims-table">
+                <thead>
+                    <tr>
+                        <th class="col-no">NO.</th>
+                        <th class="col-matric">MATRIC NO</th>
+                        <th>NAME</th>
+                        <th class="col-status">STATUS</th>
+                    </tr>
+                </thead>
+                <tbody id="dmClaimsBody"></tbody>
+            </table>
+        </div>
 
-    <!-- Add New Item Modal -->
-    <div class="modal-overlay" id="addModal" role="dialog" aria-modal="true">
-        <div class="modal-card">
-            <h2>Add New Found Item</h2>
-            <form method="POST" action="admin.php">
-                <input type="hidden" name="action" value="add_item">
-
-                <div class="form-group">
-                    <label for="addItemName">ITEM NAME</label>
-                    <input type="text" id="addItemName" name="item_name" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="addLocation">LOCATION</label>
-                    <input type="text" id="addLocation" name="location" required>
-                </div>
-                <!--
-                <div class="form-group">
-                    <label for="addSpecificLocation">SPECIFIC LOCATION</label>
-                    <input type="text" id="addSpecificLocation" name="specific_location">
-                </div>
-                -->
-                <div class="form-group">
-                    <label for="addDescription">DESCRIPTION</label>
-                    <textarea id="addDescription" name="description" rows="2"></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label for="addImageUrl">IMAGE URL (Optional)</label>
-                    <input type="url" id="addImageUrl" name="image_url" placeholder="https://...">
-                </div>
-
-                <div class="modal-actions">
-                    <button type="button" class="header-btn" onclick="closeAddModal()">Cancel</button>
-                    <button type="submit" class="header-btn primary">Save Item</button>
-                </div>
-            </form>
+        <div class="modal-actions">
+            <button type="button" class="btn-cancel" onclick="closeDetailModal()">Close</button>
         </div>
     </div>
+</div>
 
-    <!-- JavaScript for Live Search, AJAX Status Update & Modal -->
-    <script>
-    </script>
+<!-- Add New Item Modal -->
+<div class="modal-overlay" id="addModal" style="display:none;">
+    <div class="modal-card">
+        <h2>Add New Found Item</h2>
+        <form method="POST" action="browser_admin_page.php">
+            <input type="hidden" name="action" value="add_item">
+
+            <div class="form-group">
+                <label for="addItemName">ITEM NAME</label>
+                <input type="text" id="addItemName" name="item_name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="addLocation">LOCATION ID</label>
+                <input type="text" id="addLocation" name="location" required>
+            </div>
+
+            <div class="form-group">
+                <label for="addDescription">DESCRIPTION</label>
+                <textarea id="addDescription" name="description" rows="2"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="addImageUrl">IMAGE URL (Optional)</label>
+                <input type="url" id="addImageUrl" name="image_url" placeholder="https://...">
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeAddModal()">Cancel</button>
+                <button type="submit" class="btn-submit">Save Item</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="toast" id="toastBox"></div>
+
+<script>
+const detailModal = document.getElementById('detailModal');
+const addModal    = document.getElementById('addModal');
+const toastBox    = document.getElementById('toastBox');
+
+function showToast(msg) {
+    toastBox.textContent = msg;
+    toastBox.classList.add('show');
+    setTimeout(() => toastBox.classList.remove('show'), 2800);
+}
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str ?? '';
+    return div.innerHTML;
+}
+
+function openDetailModal(item) {
+    const imgBox = document.getElementById('dmImage');
+    if (item.image) {
+        imgBox.innerHTML = `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.ItemName)}">`;
+    } else {
+        imgBox.textContent = 'No image';
+    }
+
+    const badge = document.getElementById('dmBadge');
+    badge.textContent = item.Status;
+    badge.className = 'status-badge ' + item.statusClass;
+
+    document.getElementById('dmTitle').textContent = item.ItemName;
+    document.getElementById('dmLocation').textContent = '📍 ' + item.LocationName + (item.Campus ? ' · ' + item.Campus : '');
+    document.getElementById('dmCategory').textContent = '🏷 ' + item.CategoryName;
+    document.getElementById('dmDescription').textContent = item.Description || '-';
+
+    const tbody = document.getElementById('dmClaimsBody');
+    if (!item.claims || item.claims.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:#6b7280;padding:18px;">No claim requests submitted for this item yet.</td></tr>`;
+    } else {
+        tbody.innerHTML = item.claims.map((c, idx) => `
+            <tr>
+                <td class="col-no">${idx + 1}</td>
+                <td class="col-matric">${escapeHtml(c.MatricNo || '-')}</td>
+                <td class="col-name">${escapeHtml(c.Name || '-')}</td>
+                <td class="col-status">
+                    <select class="status-select" onchange="updateClaimStatus(${Number(c.ClaimID)}, this.value)">
+                        <option value="PENDING"  ${c.ClaimStatus === 'PENDING'  ? 'selected' : ''}>PENDING</option>
+                        <option value="APPROVED" ${c.ClaimStatus === 'APPROVED' ? 'selected' : ''}>APPROVED</option>
+                        <option value="REJECTED" ${c.ClaimStatus === 'REJECTED' ? 'selected' : ''}>REJECTED</option>
+                    </select>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    detailModal.style.display = 'flex';
+}
+
+function closeDetailModal() {
+    detailModal.style.display = 'none';
+}
+
+function openAddModal() {
+    addModal.style.display = 'flex';
+}
+
+function closeAddModal() {
+    addModal.style.display = 'none';
+}
+
+// Close modals when clicking outside
+detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeDetailModal(); });
+addModal.addEventListener('click', (e) => { if (e.target === addModal) closeAddModal(); });
+
+// AJAX Claim Status Update
+function updateClaimStatus(claimId, newStatus) {
+    const formData = new FormData();
+    formData.append('action', 'update_claim_status');
+    formData.append('ClaimID', claimId);
+    formData.append('ClaimStatus', newStatus);
+
+    fetch('browser_admin_page.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showToast(data.message);
+            // Update the card's status pill badge live
+            const cardBadge = document.getElementById('badge-' + data.ItemID);
+            const modalBadge = document.getElementById('dmBadge');
+            const newClass = 'status-badge status-' + data.Status;
+            if (cardBadge) {
+                cardBadge.textContent = data.Status.toUpperCase();
+                cardBadge.className = newClass;
+            }
+            if (modalBadge) {
+                modalBadge.textContent = data.Status.toUpperCase();
+                modalBadge.className = newClass;
+            }
+        } else {
+            showToast(data.message || 'Update failed.');
+        }
+    })
+    .catch(() => showToast('Network error while updating claim status.'));
+}
+
+// Live Search Filter
+document.getElementById('adminSearchInput').addEventListener('input', function () {
+    const q = this.value.toLowerCase().trim();
+    document.querySelectorAll('#adminCardsGrid .admin-card').forEach(card => {
+        const text = card.getAttribute('data-search') || '';
+        card.style.display = text.includes(q) ? '' : 'none';
+    });
+});
+</script>
+
 </body>
 </html>

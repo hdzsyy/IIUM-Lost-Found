@@ -93,11 +93,13 @@ $itemsResult = $conn->query($itemsQuery);
 <nav class="navbar">
     <h1>IIUM Lost & Found</h1>
     <div class="nav-links">
-        <a href="admin_dashboard.php" class="nav-link active">Admin Dashboard</a>
-        <a href="browser_admin_page.php" class="nav-link">Browse Items</a>
+        <a href="admin_dashboard.php" class="nav-link">Dashboard</a>
+        <a href="lost_items.php" class="nav-link">Lost Items</a>
+        <a href="browser_user_page.php" class="nav-link">Browse Found</a>
+        <a href="browser_admin_page.php" class="nav-link active">Admin Panel</a>
     </div>
     <div class="nav-right">
-        <span>Welcome, <?php echo htmlspecialchars($_SESSION['user_name']); ?> (Admin)</span>
+        <span>Welcome, <?php echo e($_SESSION['user_name'] ?? 'Admin'); ?></span>
         <a href="admin_dashboard.php?logout=true" class="logout-btn">Logout</a>
     </div>
 </nav>
