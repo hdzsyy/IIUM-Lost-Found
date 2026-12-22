@@ -4,6 +4,9 @@ error_reporting(E_ALL);
 session_start();
 require_once 'config.php';
 
+function e($s) {
+    return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8');
+}
 // Security: only Admin can access
 if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') { // change 'Staff' to 'Admin'
     header("Location: index.php");
