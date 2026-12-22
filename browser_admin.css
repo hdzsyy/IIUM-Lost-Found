@@ -1,613 +1,214 @@
-/* browser_admin.css - matched to lost_items.css */
+/* Compact white admin card adjustments */
+        .admin-card {
+            cursor: pointer;
+            position: relative;
+        }
+        .claim-count-pill {
+            display: inline-block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #4b5563;
+            background: #f1f5f9;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-top: 4px;
+        }
+        .claim-count-pill.has-claims {
+            background: #e0e7ff;
+            color: #3730a3;
+        }
+        /*.status-badge.status-unclaimed { background: #ffe5e5; color: #d92d20; }
+        .status-badge.status-pending   { background: #fff8db; color: #a37f00; }
+        .status-badge.status-claimed   { background: #dcfce7; color: #166534; }
 
-:root {
-    --bg-page: #f4f7ff;
-    --bg-card: #ffffff;
-    --bg-placeholder: #e6ecf5;
-    --border-light: #e3e9f4;
-    --text-dark: #2c3e50;
-    --text-muted: #6b7a90;
-    --btn-blue: #6c8ae4;
-    --btn-blue-hover: #5575d6;
-    --badge-red-bg: #ffe5e5;
-    --badge-red-text: #d92d20;
-    --badge-green-bg: #dcfce7;
-    --badge-green-text: #166534;
-    --badge-yellow-bg: #fff8db;
-    --badge-yellow-text: #a37f00;
+        /* Wide Detail Modal */
+        .detail-modal-card {
+            width: 92%;
+            max-width: 950px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 28px 32px;
+        }
+        .detail-modal-header {
+            display: flex;
+            gap: 24px;
+            align-items: flex-start;
+            margin-bottom: 24px;
+        }
+        .detail-modal-img {
+            width: 150px;
+            height: 115px;
+            border-radius: 12px;
+            background: #e6ecf5;
+            overflow: hidden;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #e2e2e2;
+            font-size: 0.85rem;
+        }
+        .detail-modal-img img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
 
-    /* Kept for Admin section compatibility */
-    --header-bg: #c8d2dc;
-    --card-red: #ff8e8e;
-    --card-green: #a5e3a8;
-    --card-yellow: #f2eba8;
-    --table-green: #1fc772;
-    --status-btn-bg: #d9d9d9;
-    --img-frame: #c8d2dc;
-    --img-placeholder: #e6e6e6;
-}
-
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-
-body {
-    background: var(--bg-page);
-    font-family: 'Poppins', sans-serif;
-    color: var(--text-dark);
-    margin: 0;
-    padding: 0;
-    display: block;
-}
-
-/* Top Header (kept for Admin page) */
-.top-header {
-    background-color: var(--header-bg);
-    padding: 20px 24px;
-    text-align: center;
-    position: sticky;
-    top: 0;
-    z-index: 50;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-}
-
-.top-header h1 {
-    font-size: 2.2rem;
-    font-weight: 800;
-    color: #000000;
-}
-
-.header-actions {
-    position: absolute;
-    right: 24px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: flex;
-    gap: 10px;
-}
-
-.header-btn {
-    background: rgba(255, 255, 255, 0.85);
-    color: #111;
-    text-decoration: none;
-    padding: 8px 16px;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    border: 1px solid rgba(0, 0, 0, 0.15);
-    cursor: pointer;
-    transition: background 0.2s ease;
-}
-
-.header-btn:hover {
-    background: #ffffff;
-}
-
-.header-btn.primary {
-    background: #111111;
-    color: #ffffff;
-    border-color: #111111;
-}
-
-@media (max-width: 768px) {
-    .header-actions {
-        position: static;
-        transform: none;
-        justify-content: center;
-        margin-top: 10px;
-    }
-}
-
-/* Main Container (matches .page-wrapper in lost_items.css) */
-/*.container {
-    width: 100%;
-    max-width: 1100px;
-    margin: 50px auto 60px;
-    padding: 0 24px;
-}*/
-
-/* Search Bar (matches .lost-search in lost_items.css) 
-.search-wrapper {
-    width: 100%;
-    margin-bottom: 36px;
-}
-
-.search-box,
-
-.lost-search {
-    display: flex;
-    align-items: center;
-    background: #ffffff;
-    border-radius: 14px;
-    padding: 6px 18px;
-    gap: 12px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
-    border: 1.5px solid var(--border-light);
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.search-box svg,
-.lost-search svg {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-    color: var(--text-muted);
-}
-
-.search-box input,
-.lost-search input {
-    border: none;
-    outline: none;
-    background: transparent;
-    width: 100%;
-    padding: 12px 0;
-    margin: 0;
-    font-size: 1rem;
-    font-family: inherit;
-    color: var(--text-dark);
-    height: auto;
-    line-height: 1.2;
-}
-
-.search-box input::placeholder,
-.lost-search input::placeholder {
-    color: #9aa6b8;
-}*/
-
-/* Feedback Alert Banners (matches lost_items.css) */
-.alert-banner {
-    padding: 12px 18px;
-    border-radius: 10px;
-    margin-bottom: 18px;
-    text-align: center;
-    font-weight: 600;
-    font-size: 0.92rem;
-}
-
-.alert-success {
-    background: var(--badge-green-bg);
-    color: var(--badge-green-text);
-}
-
-.alert-error {
-    background: #fee2e2;
-    color: #991b1b;
-}
-
-/* ================= USER SECTION ================= */
-
-/* Card Grid (matches .lost-grid in lost_items.css) */
-.cards-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 24px;
-    width: 100%;
-}
-
-@media (max-width: 600px) {
-    .cards-grid {
-        grid-template-columns: 1fr;
-    }
-    .nav-switch {
-        position: static;
-        transform: none;
-        display: inline-block;
-        margin-top: 10px;
-    }
-}
-
-/* Empty State (matches .empty-lost in lost_items.css) */
-.empty-state {
-    grid-column: 1 / -1;
-    text-align: center;
-    padding: 60px 20px;
-    color: #8a94a6;
-    font-size: 1rem;
-}
-
-/* Individual Item Card (matches .lost-card in lost_items.css) */
-.item-card {
-    background: var(--bg-card);
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-    transition: transform 0.2s, box-shadow 0.2s;
-    display: flex;
-    flex-direction: column;
-    text-align: left;
-}
-
-.item-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
-}
-
-/* Top Image Container (matches .lost-image in lost_items.css) */
-.image-frame {
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    background: var(--bg-placeholder);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #8a94a6;
-    font-size: 0.9rem;
-    overflow: hidden;
-}
-
-.image-inner {
-    width: 100%;
-    height: 100%;
-    background-color: var(--bg-placeholder);
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #8a94a6;
-    font-size: 0.9rem;
-}
-
-.image-inner img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-/* Card Details (matches .lost-info in lost_items.css) */
-/* Card Details (matches .lost-info in lost_items.css) */
-.item-details {
-    padding: 18px 20px 14px;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    text-align: left;
-    align-items: flex-start;
-}
-
-.item-title {
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: var(--text-dark);
-    margin: 0;
-}
-
-.item-meta {
-    font-size: 0.85rem;
-    color: var(--text-muted);
-    margin: 0;
-}
-
-.item-desc {
-    font-size: 0.85rem;
-    color: #4a5568;
-    margin-top: 6px;
-    line-height: 1.4;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
-/* Status Pill Badge (kept if used anywhere else) */
-.status-badge {
-    display: inline-block;
-    width: fit-content;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 4px;
-}
-
-.item-card .status-unclaimed {
-    background-color: var(--badge-red-bg);
-    color: var(--badge-red-text);
-}
-
-.item-card .status-claimed {
-    background-color: var(--badge-green-bg);
-    color: var(--badge-green-text);
-}
-
-.item-card .status-pending {
-    background-color: var(--badge-yellow-bg);
-    color: var(--badge-yellow-text);
-}
-
-/* Claim Button (matches .btn-found in lost_items.css) */
-.btn-claim {
-    width: calc(100% - 40px);
-    margin: auto 20px 20px;
-    background: var(--btn-blue);
-    color: #ffffff;
-    border: none;
-    border-radius: 10px;
-    padding: 11px;
-    font-size: 0.92rem;
-    font-weight: 600;
-    font-family: inherit;
-    cursor: pointer;
-    transition: background 0.2s;
-    text-transform: capitalize;
-}
-
-.btn-claim:hover {
-    background: var(--btn-blue-hover);
-}
-
-/* ================= ADMIN SECTION ================= */
-.admin-item-block {
-    margin-bottom: 48px;
-}
-
-.detail-card {
-    border-radius: 26px;
-    padding: 24px 28px;
-    display: flex;
-    gap: 28px;
-    align-items: center;
-    margin-bottom: 18px;
-    transition: background-color 0.3s ease;
-}
-
-.detail-card.status-unclaimed { background-color: var(--card-red); }
-.detail-card.status-claimed   { background-color: var(--card-green); }
-.detail-card.status-pending   { background-color: var(--card-yellow); }
-
-@media (max-width: 680px) {
-    .detail-card {
+        .detail-modal-meta {
+        display: flex;
         flex-direction: column;
-        align-items: stretch;
-    }
-}
+        gap: 6px;
+        }
 
-.detail-image-frame {
-    width: 170px;
-    height: 170px;
-    flex-shrink: 0;
-    background-color: var(--img-frame);
-    border-radius: 22px;
-    padding: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
+        .detail-modal-meta .status-badge {
+        align-self: flex-start;
+        }
 
-.detail-image-inner {
+        #dmTitle {
+        margin: 4px 0;
+        font-size: 1.45rem;
+        font-weight: 700;
+        color: #102a43;
+        }
+
+        #dmLocation,
+        #dmCategory,
+        #dmDescription {
+        margin: 0;
+        font-size: 0.95rem;
+        color: #486581;
+        }
+
+        #dmCategory {
+        font-weight: 600;
+        color: #1e3a5f;
+        }
+
+        .detail-modal-meta h2 {
+            margin: 8px 0 10px;
+            font-size: 1.5rem;
+            color: #2c3e50;
+        }
+        .detail-modal-meta p {
+            margin: 4px 0;
+            line-height: 1.5;
+            font-size: 0.9rem;
+            color: #4b5563;
+        }
+
+        .table-wrapper {
     width: 100%;
-    height: 100%;
-    background-color: var(--img-placeholder);
-    border-radius: 16px;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.9rem;
-    color: #333;
-}
-
-.detail-image-inner img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.detail-info {
-    flex: 1;
-    display: grid;
-    grid-template-columns: 180px 1fr;
-    row-gap: 10px;
-    column-gap: 10px;
-    font-size: 0.98rem;
-    align-items: baseline;
-}
-
-@media (max-width: 500px) {
-    .detail-info {
-        grid-template-columns: 1fr;
-    }
-}
-
-.info-label {
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-}
-
-.info-value {
-    border-bottom: 1.5px solid #222222;
-    padding-bottom: 2px;
-}
-
-.claimed-by-title {
-    font-size: 1.25rem;
-    font-weight: 500;
-    margin-bottom: 8px;
-    letter-spacing: 0.5px;
-}
-
-.table-wrapper {
     overflow-x: auto;
+    border: 1px solid #d9e2ec;
+    border-radius: 10px;
+    margin: 12px 0 20px;
 }
 
 .claims-table {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 3px;
-    background: #ffffff;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+    text-align: left;
+    background-color: #ffffff;
+}
+
+/* Header with color & clear spacing */
+.claims-table thead {
+    background-color: #1e3a5f;
+    color: #ffffff;
 }
 
 .claims-table th {
-    background-color: var(--table-green);
-    color: #000000;
-    font-weight: 800;
-    font-size: 1rem;
-    padding: 14px 12px;
-    border: 1.5px solid #333333;
-    text-align: center;
+    padding: 12px 16px;
+    font-weight: 600;
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border-right: 1px solid rgba(255, 255, 255, 0.15);
 }
 
+.claims-table th:last-child {
+    border-right: none;
+}
+
+/* Body cells with padding & subtle borders */
 .claims-table td {
-    background-color: #ffffff;
-    border: 1.5px solid #555555;
-    padding: 12px 14px;
-    text-align: center;
-    font-size: 1rem;
+    padding: 12px 16px;
     vertical-align: middle;
+    color: #243b53;
+    border-top: 1px solid #e6ecf2;
+    border-right: 1px solid #edf2f7;
 }
 
-.col-no     { width: 70px; }
-.col-matric { width: 180px; }
-.col-name   { text-align: left !important; }
-.col-status { width: 240px; }
+.claims-table td:last-child {
+    border-right: none;
+}
 
-.status-select {
-    appearance: none;
-    -webkit-appearance: none;
-    background-color: var(--status-btn-bg);
-    border: 1.5px solid #333333;
-    border-radius: 10px;
-    padding: 8px 20px;
-    min-width: 165px;
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: #111111;
+.claims-table tbody tr:nth-child(even) {
+    background-color: #f8fafc;
+}
+
+.claims-table tbody tr:hover {
+    background-color: #eef4fa;
+}
+
+/* Column widths so nothing gets squeezed */
+.claims-table .col-no {
+    width: 60px;
     text-align: center;
-    text-align-last: center;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
 }
 
-.status-select:hover {
-    background-color: #c7c7c7;
+.claims-table .col-matric {
+    width: 140px;
+    white-space: nowrap;
 }
 
-.status-select:focus {
-    outline: 2px solid #111111;
+.claims-table .col-name {
+    min-width: 160px;
 }
 
-/* Toast Notification */
-.toast {
-    position: fixed;
-    bottom: 20px;
-    left: 24px;
-    background: #111827;
-    color: #ffffff;
-    padding: 12px 20px;
-    border-radius: 12px;
-    font-size: 0.92rem;
-    font-weight: 600;
-    opacity: 0;
-    transform: translateY(15px);
-    pointer-events: none;
-    transition: opacity 0.25s ease, transform 0.25s ease;
-    z-index: 1100;
+.claims-table .col-remarks {
+    min-width: 220px;
+    max-width: 320px;
+    white-space: normal;
+    word-wrap: break-word;
 }
 
-.toast.show {
-    opacity: 1;
-    transform: translateY(0);
+.claims-table .col-status {
+    width: 160px;
+    text-align: center;
 }
 
-/* Modal (matches lost_items.css) */
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    z-index: 2000;
-}
-
-.modal-overlay.active {
-    display: flex;
-}
-
-.modal-card {
-    background: #ffffff;
-    width: 90%;
-    max-width: 480px;
-    border-radius: 16px;
-    padding: 28px;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-}
-
-.modal-card h2 {
-    margin: 0 0 10px;
-    color: var(--text-dark);
-}
-
-.modal-subtitle {
-    margin: 0 0 18px;
-    color: var(--text-muted);
-    font-size: 0.9rem;
-}
-
-.form-group {
-    margin-bottom: 14px;
-}
-
-.form-group label {
-    display: block;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--text-dark);
-    margin-bottom: 6px;
-}
-
-.form-group input,
-.form-group textarea {
+/* Dropdown styling inside Status column */
+.claims-table .col-status select {
     width: 100%;
-    padding: 10px 12px;
-    border: 1.5px solid #d4dce8;
-    border-radius: 10px;
-    font-size: 0.95rem;
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #ffffff;
     font-family: inherit;
-    box-sizing: border-box;
-}
-
-.form-group textarea {
-    resize: vertical;
-}
-
-.modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 16px;
-}
-
-.btn-cancel,
-.btn-submit {
-    padding: 10px 18px;
-    border-radius: 10px;
-    font-weight: 600;
     font-size: 0.9rem;
-    font-family: inherit;
     cursor: pointer;
-    border: 1.5px solid transparent;
 }
-
-.btn-cancel {
-    background: #ffffff;
-    border-color: #d4dce8;
-    color: var(--text-dark);
-}
-
-.btn-submit {
-    background: var(--btn-blue);
-    color: #ffffff;
-}
-
-.btn-submit:hover {
-    background: var(--btn-blue-hover);
-}
+        
+        .admin-page-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .admin-page-top h2 {
+            margin: 0;
+            color: #e2e2e2;
+            font-size: 26px;
+        }
+        @media (max-width: 600px) {
+            .detail-modal-header {
+                flex-direction: column;
+            }
+            .detail-modal-img {
+                width: 100%;
+                height: 180px;
+            }
+        }

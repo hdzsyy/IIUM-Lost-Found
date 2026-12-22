@@ -21,41 +21,43 @@ if (!function_exists('e')) {
 
 // Handle Claim Form Submission (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submit_claim') {
-    $itemId   = filter_input(INPUT_POST, 'item_id', FILTER_VALIDATE_INT);
-    $matricNo = trim($_POST['matric_no'] ?? '');
-    $remarks  = trim($_POST['remarks'] ?? '');
+    $itemId      = filter_input(INPUT_POST, 'item_id', FILTER_VALIDATE_INT);
+    $matricNo    = trim($_POST['matric_no'] ?? '');
+    $claimerName = trim($_POST['claimer_name'] ?? '');
+    $remarks     = trim($_POST['remarks'] ?? '');
 
     if ($itemId && $matricNo !== '' && $userID) {
         try {
             $pdo->beginTransaction();
 
-            // Verify item exists and is not already claimed
+            // Verify item exists and is still 'Found' (not already 'Claimed' or 'Returned')
             $checkStmt = $pdo->prepare("SELECT Status FROM item WHERE ItemID = ?");
             $checkStmt->execute([$itemId]);
             $item = $checkStmt->fetch(PDO::FETCH_ASSOC);
 
-            $currentStatus = strtolower($item['Status'] ?? '');
-
-            if ($item && $currentStatus !== 'claimed') {
-                // 1. Insert new pending claim
+            if ($item && $item['Status'] === 'Found') {
+                // 1. Insert new claim using SQL ENUM value 'Pending'
                 $insertStmt = $pdo->prepare("
                     INSERT INTO claim (ItemID, UserID, ClaimStatus, Remarks)
-                    VALUES (?, ?, 'PENDING', ?)
+                    VALUES (?, ?, 'Pending', ?)
                 ");
                 $insertStmt->execute([$itemId, $userID, $remarks]);
 
-                // 2. Save/update matricNo in the user table
-                $updateUserStmt = $pdo->prepare("
-                    UPDATE user
-                    SET matricNo = ?
-                    WHERE UserID = ?
-                ");
-                $updateUserStmt->execute([$matricNo, $userID]);
-
-                // 3. Update item status to 'pending' if it was 'unclaimed'
-                if ($currentStatus === 'unclaimed') {
-                    $updateStmt = $pdo->prepare("UPDATE item SET Status = 'pending' WHERE ItemID = ?");
-                    $updateStmt->execute([$itemId]);
+                // 2. Save/update MatricNo (and Name if provided) in user table
+                if ($claimerName !== '') {
+                    $updateUserStmt = $pdo->prepare("
+                        UPDATE user
+                        SET MatricNo = ?, Name = ?
+                        WHERE UserID = ?
+                    ");
+                    $updateUserStmt->execute([$matricNo, $claimerName, $userID]);
+                } else {
+                    $updateUserStmt = $pdo->prepare("
+                        UPDATE user
+                        SET MatricNo = ?
+                        WHERE UserID = ?
+                    ");
+                    $updateUserStmt->execute([$matricNo, $userID]);
                 }
 
                 $pdo->commit();
@@ -81,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submi
     }
 }
 
-// Fetch all found / unclaimed / pending items
+// Fetch all Found items (matching SQL ENUM)
 $searchQuery = trim($_GET['search'] ?? '');
 try {
     if ($searchQuery !== '') {
@@ -90,7 +92,7 @@ try {
             FROM item AS i
             LEFT JOIN location AS l ON i.LocationID = l.LocationID
             LEFT JOIN category AS c ON i.CategoryID = c.CategoryID
-            WHERE LOWER(i.Status) IN ('found', 'unclaimed', 'pending')
+            WHERE i.Status = 'Found'
               AND (i.ItemName LIKE ? OR l.LocationName LIKE ? OR i.Description LIKE ? OR c.CategoryName LIKE ?)
             ORDER BY i.ItemID ASC
         ");
@@ -102,7 +104,7 @@ try {
             FROM item AS i
             LEFT JOIN location AS l ON i.LocationID = l.LocationID
             LEFT JOIN category AS c ON i.CategoryID = c.CategoryID
-            WHERE LOWER(i.Status) IN ('found', 'unclaimed', 'pending')
+            WHERE i.Status = 'Found'
             ORDER BY i.ItemID ASC
         ");
     }
@@ -122,7 +124,6 @@ try {
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="dashboard.css?v=2">
     <link rel="stylesheet" href="lost_items.css">
-    <!-- <script src="browser_user.js" defer></script> -->
 </head>
 <body>
 
@@ -168,8 +169,6 @@ try {
                     <div class="lost-image">
                         <?php if (!empty($item['ImagePath'])): ?>
                             <img src="<?php echo e($item['ImagePath']); ?>" alt="<?php echo e($item['ItemName']); ?>">
-                        <?php elseif (!empty($item['image_url'])): ?>
-                            <img src="<?php echo e($item['image_url']); ?>" alt="<?php echo e($item['ItemName']); ?>">
                         <?php else: ?>
                             No image
                         <?php endif; ?>
@@ -181,7 +180,7 @@ try {
                         <p class="lost-meta">🏷 <?php echo e($item['CategoryName'] ?? '-'); ?></p>
                         <p class="lost-desc"><?php echo e($item['Description'] ?? ''); ?></p>
                     </div>
-                    <?php if (strtolower($item['Status']) !== 'claimed' && ($item['UserID'] ?? null) != $userID): ?>
+                    <?php if ($item['Status'] === 'Found' && ($item['UserID'] ?? null) != $userID): ?>
                         <div class="lost-footer">
                             <button type="button" class="btn-found"
                                     onclick="openClaimModal(<?php echo (int)$item['ItemID']; ?>, '<?php echo e(addslashes($item['ItemName'])); ?>')">
