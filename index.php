@@ -12,15 +12,20 @@
 <div class="container">
 
     <!--Login Form-->
-    <div class="form-box active" id="login-form">
-        <form action="login_register.php" method="post">
-            <h2>Login</h2>
-            <input type = "email" name="email" placeholder="Email" required>
-            <input type = "password" name="password" placeholder="Password" required>
-            <button type="submit" name="login">Login</button>
-            <p>Don't have an account? <a href="#" onclick="showForm('register-form')">Register</a></p>
-        </form>
-    </div>
+<div class="form-box active" id="login-form">
+    <form action="login_register.php" method="post">
+        <?php if(isset($_SESSION['login_error'])): ?>
+            <p style="color: red; text-align: center; font-weight: bold;">
+                <?php echo $_SESSION['login_error']; unset($_SESSION['login_error']); ?>
+            </p>
+        <?php endif; ?>
+        <h2>Login</h2>
+        <input type = "email" name="email" placeholder="Email" required>
+        <input type = "password" name="password" placeholder="Password" required>
+        <button type="submit" name="login">Login</button>
+        <p>Don't have an account? <a href="#" onclick="showForm('register-form')">Register</a></p>
+    </form>
+</div>>
 
     <!--Register Form-->
      <div class="form-box" id="register-form">

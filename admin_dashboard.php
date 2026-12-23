@@ -4,8 +4,11 @@ error_reporting(E_ALL);
 session_start();
 require_once 'config.php';
 
+function e($s) {
+    return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8');
+}
 // Security: only Admin can access
-if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
+if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') { // change 'Staff' to 'Admin'
     header("Location: index.php");
     exit();
 }
@@ -93,11 +96,13 @@ $itemsResult = $conn->query($itemsQuery);
 <nav class="navbar">
     <h1>IIUM Lost & Found</h1>
     <div class="nav-links">
-        <a href="admin_dashboard.php" class="nav-link active">Admin Dashboard</a>
-        <a href="admin_browse.php" class="nav-link">Browse Items</a>
+        <a href="admin_dashboard.php" class="nav-link active">Dashboard</a>
+        <!--<a href="lost_items.php" class="nav-link">Lost Items</a>
+        <a href="browser_user_page.php" class="nav-link">Browse Found</a>-->
+        <a href="browser_admin_page.php" class="nav-link">Admin Panel</a>
     </div>
     <div class="nav-right">
-        <span>Welcome, <?php echo htmlspecialchars($_SESSION['user_name']); ?> (Admin)</span>
+        <span>Welcome, <?php echo e($_SESSION['user_name'] ?? 'Admin'); ?></span>
         <a href="admin_dashboard.php?logout=true" class="logout-btn">Logout</a>
     </div>
 </nav>
@@ -148,7 +153,7 @@ $itemsResult = $conn->query($itemsQuery);
                                 <?php echo htmlspecialchars($row['Email']); ?><br>
                                 <small><?php echo htmlspecialchars($row['MatricNo'] ?? '-'); ?></small>
                             </td>
-                            <td><?php echo nl2br(htmlspecialchars($row['Remarks'])); ?></td>
+                            <td><?php echo nl2br(htmlspecialchars($row['Remarks'] ?? '')); ?></td>
                             <td><?php echo date('d M Y', strtotime($row['ClaimDate'])); ?></td>
                             <td>
                                 <form method="POST" style="display:inline;">
