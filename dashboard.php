@@ -18,6 +18,10 @@ if(isset($_GET['logout'])) {
 $userID = $_SESSION['user_id'];
 $message = "";
 
+function e($s) {
+    return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8');
+}
+
 // Handle Delete (only the owner can delete)
 if(isset($_GET['delete'])) {
     $deleteID = intval($_GET['delete']);
@@ -49,7 +53,9 @@ if(isset($_POST['submit_report'])) {
     $description = $_POST['description'];
     $dateLost = !empty($_POST['dateLost']) ? $_POST['dateLost'] : NULL;
     $dateFound = !empty($_POST['dateFound']) ? $_POST['dateFound'] : NULL;
+    $eventDate = ($itemType === 'Lost') ? $dateLost : $dateFound;
 
+    // Image upload
     $imagePath = NULL;
     if(isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] === UPLOAD_ERR_OK) {
         $uploadDir = __DIR__ . '/uploads/';
@@ -67,15 +73,29 @@ if(isset($_POST['submit_report'])) {
         }
     }
 
-    $stmt = $conn->prepare("INSERT INTO item (UserID, ItemName, Description, Status, DateLost, DateFound, CategoryID, LocationID, ImagePath) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("isssssiis", $userID, $itemName, $description, $itemType, $dateLost, $dateFound, $categoryID, $locationID, $imagePath);
-
-    if($stmt->execute()) {
-        $message = "<div class='alert success'>Report submitted successfully!</div>";
+    // Use stored procedure if no image, otherwise manual INSERT to include ImagePath
+    if($imagePath === NULL) {
+        $stmt = $conn->prepare("CALL sp_ReportNewItem(?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("issssii", $userID, $itemName, $description, $itemType, $eventDate, $categoryID, $locationID);
+        if($stmt->execute()) {
+            $message = "<div class='alert success'>Report submitted successfully (via procedure)!</div>";
+        } else {
+            $message = "<div class='alert error'>Error: " . $stmt->error . "</div>";
+        }
+        $stmt->close();
+        // flush remaining result sets from procedure
+        while($conn->more_results() && $conn->next_result()) { ; }
     } else {
-        $message = "<div class='alert error'>Error: " . $stmt->error . "</div>";
+        // Need ImagePath so use direct INSERT
+        $stmt = $conn->prepare("INSERT INTO item (UserID, ItemName, Description, Status, DateLost, DateFound, CategoryID, LocationID, ImagePath) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("isssssiis", $userID, $itemName, $description, $itemType, $dateLost, $dateFound, $categoryID, $locationID, $imagePath);
+        if($stmt->execute()) {
+            $message = "<div class='alert success'>Report submitted successfully!</div>";
+        } else {
+            $message = "<div class='alert error'>Error: " . $stmt->error . "</div>";
+        }
+        $stmt->close();
     }
-    $stmt->close();
 }
 
 $categories = $conn->query("SELECT * FROM category");
@@ -92,7 +112,11 @@ $historyStmt->bind_param("i", $userID);
 $historyStmt->execute();
 $historyResult = $historyStmt->get_result();
 
-// Fetch this user's claim submissions
+// Total reports via stored function fn_TotalUserReports
+$totalReportsRow = $conn->query("SELECT fn_TotalUserReports($userID) AS total")->fetch_assoc();
+$totalReports = $totalReportsRow['total'];
+
+// Claims
 $claimsQuery = "SELECT c.ClaimID, c.ClaimStatus, c.ClaimDate, c.Remarks,
                        i.ItemName
                 FROM claim c
@@ -104,7 +128,7 @@ $claimsStmt->bind_param("i", $userID);
 $claimsStmt->execute();
 $claimsResult = $claimsStmt->get_result();
 
-// Fetch notifications for this user's Lost items
+// Notifications
 $notifQuery = "SELECT n.NotificationID, n.Message, n.NotifStatus, n.NotifDate,
                       i.ItemName, u.Name AS SenderName
                FROM notification n
@@ -117,7 +141,7 @@ $notifStmt->bind_param("i", $userID);
 $notifStmt->execute();
 $notifResult = $notifStmt->get_result();
 
-// Auto-mark as Read AFTER fetching (so they still show as Unread on this load)
+// Auto-mark as Read
 $conn->query("UPDATE notification n 
               JOIN item i ON n.ItemID = i.ItemID 
               SET n.NotifStatus = 'Read' 
@@ -141,7 +165,7 @@ $conn->query("UPDATE notification n
             <a href="browser_user_page.php" class="nav-link">Browse Found</a>
         </div>
         <div class="nav-right">
-            <span>Welcome, <?php echo $_SESSION['user_name']; ?></span>
+            <span>Welcome, <?php echo e($_SESSION['user_name']); ?></span>
             <a href="dashboard.php?logout=true" class="logout-btn">Logout</a>
         </div>
     </nav>
@@ -150,7 +174,12 @@ $conn->query("UPDATE notification n
         
         <?php echo $message; ?>
 
+        <!-- Summary: total reports via function -->
         <div class="action-cards">
+            <div class="card" style="cursor: default;">
+                <h2><?php echo $totalReports; ?></h2>
+                <p>Your Total Reports</p>
+            </div>
             <div class="card" onclick="showForm('lost')">
                 <h2>🔍 Report Lost Item</h2>
                 <p>Lost something on campus? Let us know.</p>
@@ -179,7 +208,7 @@ $conn->query("UPDATE notification n
                         <select name="categoryID" required>
                             <option value="">Select Category</option>
                             <?php while($cat = $categories->fetch_assoc()): ?>
-                                <option value="<?php echo $cat['CategoryID']; ?>"><?php echo htmlspecialchars($cat['CategoryName']); ?></option>
+                                <option value="<?php echo $cat['CategoryID']; ?>"><?php echo e($cat['CategoryName']); ?></option>
                             <?php endwhile; ?>
                         </select>
                     </div>
@@ -189,7 +218,7 @@ $conn->query("UPDATE notification n
                         <select name="locationID" required>
                             <option value="">Select Location</option>
                             <?php while($loc = $locations->fetch_assoc()): ?>
-                                <option value="<?php echo $loc['LocationID']; ?>"><?php echo htmlspecialchars($loc['LocationName']) . " (" . htmlspecialchars($loc['Campus']) . ")"; ?></option>
+                                <option value="<?php echo $loc['LocationID']; ?>"><?php echo e($loc['LocationName']) . " (" . e($loc['Campus']) . ")"; ?></option>
                             <?php endwhile; ?>
                         </select>
                     </div>
@@ -239,9 +268,9 @@ $conn->query("UPDATE notification n
                         <?php while($row = $historyResult->fetch_assoc()): ?>
                             <tr>
                                 <td><?php echo date('d M Y', strtotime($row['DateReported'])); ?></td>
-                                <td><?php echo htmlspecialchars($row['ItemName']); ?></td>
+                                <td><?php echo e($row['ItemName']); ?></td>
                                 <td><span class="badge <?php echo strtolower($row['Status']); ?>"><?php echo $row['Status']; ?></span></td>
-                                <td><?php echo htmlspecialchars($row['LocationName']); ?></td>
+                                <td><?php echo e($row['LocationName']); ?></td>
                                 <td><?php echo $row['Status']; ?></td>
                                 <td>
                                     <a href="edit_item.php?id=<?php echo $row['ItemID']; ?>" class="action-btn edit">Edit</a>
@@ -273,8 +302,8 @@ $conn->query("UPDATE notification n
                         <?php while($claim = $claimsResult->fetch_assoc()): ?>
                             <tr>
                                 <td><?php echo date('d M Y', strtotime($claim['ClaimDate'])); ?></td>
-                                <td><?php echo htmlspecialchars($claim['ItemName']); ?></td>
-                                <td><?php echo nl2br(htmlspecialchars($claim['Remarks'] ?? '')); ?></td>
+                                <td><?php echo e($claim['ItemName']); ?></td>
+                                <td><?php echo nl2br(e($claim['Remarks'] ?? '')); ?></td>
                                 <td>
                                     <span class="badge <?php echo strtolower($claim['ClaimStatus']); ?>">
                                         <?php echo $claim['ClaimStatus']; ?>
@@ -307,9 +336,9 @@ $conn->query("UPDATE notification n
                         <?php while($notif = $notifResult->fetch_assoc()): ?>
                             <tr>
                                 <td><?php echo date('d M Y', strtotime($notif['NotifDate'])); ?></td>
-                                <td><?php echo htmlspecialchars($notif['ItemName']); ?></td>
-                                <td><?php echo htmlspecialchars($notif['SenderName']); ?></td>
-                                <td><?php echo nl2br(htmlspecialchars($notif['Message'])); ?></td>
+                                <td><?php echo e($notif['ItemName']); ?></td>
+                                <td><?php echo e($notif['SenderName']); ?></td>
+                                <td><?php echo nl2br(e($notif['Message'])); ?></td>
                                 <td>
                                     <span class="badge <?php echo strtolower($notif['NotifStatus']); ?>">
                                         <?php echo $notif['NotifStatus']; ?>

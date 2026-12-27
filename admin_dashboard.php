@@ -7,8 +7,9 @@ require_once 'config.php';
 function e($s) {
     return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8');
 }
+
 // Security: only Admin can access
-if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') { // change 'Staff' to 'Admin'
+if(!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
     header("Location: index.php");
     exit();
 }
@@ -26,19 +27,16 @@ if(isset($_POST['approve_claim'])) {
     $claimID = intval($_POST['claim_id']);
     $itemID  = intval($_POST['item_id']);
 
-    // Approve this claim
     $stmt = $conn->prepare("UPDATE claim SET ClaimStatus = 'Approved' WHERE ClaimID = ?");
     $stmt->bind_param("i", $claimID);
     $stmt->execute();
     $stmt->close();
 
-    // Mark item as Claimed
     $stmt = $conn->prepare("UPDATE item SET Status = 'Claimed' WHERE ItemID = ?");
     $stmt->bind_param("i", $itemID);
     $stmt->execute();
     $stmt->close();
 
-    // Auto-reject other pending claims for the same item
     $stmt = $conn->prepare("UPDATE claim SET ClaimStatus = 'Rejected' WHERE ItemID = ? AND ClaimID != ? AND ClaimStatus = 'Pending'");
     $stmt->bind_param("ii", $itemID, $claimID);
     $stmt->execute();
@@ -64,7 +62,7 @@ $pendingClaims = $conn->query("SELECT COUNT(*) AS c FROM claim WHERE ClaimStatus
 $totalItems    = $conn->query("SELECT COUNT(*) AS c FROM item")->fetch_assoc()['c'];
 $totalUsers    = $conn->query("SELECT COUNT(*) AS c FROM user")->fetch_assoc()['c'];
 
-// 📋 Pending Claims (with item + claimant info)
+// 📋 Pending Claims
 $pendingQuery = "SELECT c.ClaimID, c.Remarks, c.ClaimDate,
                         i.ItemID, i.ItemName, i.Description, i.Status AS ItemStatus,
                         u.Name AS ClaimantName, u.Email, u.MatricNo
@@ -76,12 +74,29 @@ $pendingQuery = "SELECT c.ClaimID, c.Remarks, c.ClaimDate,
 $pendingResult = $conn->query($pendingQuery);
 
 // 📋 All Items
-$itemsQuery = "SELECT i.*, c.CategoryName, l.LocationName
+$itemsQuery = "SELECT i.*, c.CategoryName
                FROM item i
                LEFT JOIN category c ON i.CategoryID = c.CategoryID
-               LEFT JOIN location l ON i.LocationID = l.LocationID
                ORDER BY i.DateReported DESC";
 $itemsResult = $conn->query($itemsQuery);
+
+// 📋 Locations for stored procedure dropdown
+$locList = $conn->query("SELECT LocationID, LocationName FROM location");
+
+// 🧪 Stored procedure call: List Lost items by location
+$procResult = null;
+$selectedLocID = 0;
+$selectedLocName = '';
+if(isset($_GET['loc'])) {
+    $selectedLocID = intval($_GET['loc']);
+    if($selectedLocID > 0) {
+        // get the location name for heading
+        $locNameRow = $conn->query("SELECT LocationName FROM location WHERE LocationID = $selectedLocID")->fetch_assoc();
+        $selectedLocName = $locNameRow['LocationName'] ?? '';
+
+        $procResult = $conn->query("CALL sp_ListLostItemsByLocation($selectedLocID)");
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -97,8 +112,6 @@ $itemsResult = $conn->query($itemsQuery);
     <h1>IIUM Lost & Found</h1>
     <div class="nav-links">
         <a href="admin_dashboard.php" class="nav-link active">Dashboard</a>
-        <!--<a href="lost_items.php" class="nav-link">Lost Items</a>
-        <a href="browser_user_page.php" class="nav-link">Browse Found</a>-->
         <a href="browser_admin_page.php" class="nav-link">Admin Panel</a>
     </div>
     <div class="nav-right">
@@ -147,13 +160,13 @@ $itemsResult = $conn->query($itemsQuery);
                     <?php while($row = $pendingResult->fetch_assoc()): ?>
                         <tr>
                             <td>#<?php echo $row['ClaimID']; ?></td>
-                            <td><?php echo htmlspecialchars($row['ItemName']); ?></td>
-                            <td><?php echo htmlspecialchars($row['ClaimantName']); ?></td>
+                            <td><?php echo e($row['ItemName']); ?></td>
+                            <td><?php echo e($row['ClaimantName']); ?></td>
                             <td>
-                                <?php echo htmlspecialchars($row['Email']); ?><br>
-                                <small><?php echo htmlspecialchars($row['MatricNo'] ?? '-'); ?></small>
+                                <?php echo e($row['Email']); ?><br>
+                                <small><?php echo e($row['MatricNo'] ?? '-'); ?></small>
                             </td>
-                            <td><?php echo nl2br(htmlspecialchars($row['Remarks'] ?? '')); ?></td>
+                            <td><?php echo nl2br(e($row['Remarks'] ?? '')); ?></td>
                             <td><?php echo date('d M Y', strtotime($row['ClaimDate'])); ?></td>
                             <td>
                                 <form method="POST" style="display:inline;">
@@ -175,7 +188,7 @@ $itemsResult = $conn->query($itemsQuery);
         <?php endif; ?>
     </div>
 
-    <!-- All Items -->
+    <!-- All Items (Location via fn_GetItemLocation) -->
     <div class="history-section">
         <h2>All Reported Items</h2>
         <table class="history-table">
@@ -191,17 +204,68 @@ $itemsResult = $conn->query($itemsQuery);
             </thead>
             <tbody>
                 <?php while($item = $itemsResult->fetch_assoc()): ?>
+                    <?php
+                        $itemId = (int)$item['ItemID'];
+                        $locRow = $conn->query("SELECT fn_GetItemLocation($itemId) AS loc")->fetch_assoc();
+                        $locName = $locRow['loc'] ?? '-';
+                    ?>
                     <tr>
                         <td><?php echo date('d M Y', strtotime($item['DateReported'])); ?></td>
-                        <td><?php echo htmlspecialchars($item['ItemName']); ?></td>
+                        <td><?php echo e($item['ItemName']); ?></td>
                         <td><span class="badge <?php echo strtolower($item['Status']); ?>"><?php echo $item['Status']; ?></span></td>
-                        <td><?php echo htmlspecialchars($item['CategoryName'] ?? '-'); ?></td>
-                        <td><?php echo htmlspecialchars($item['LocationName'] ?? '-'); ?></td>
+                        <td><?php echo e($item['CategoryName'] ?? '-'); ?></td>
+                        <td><?php echo e($locName); ?></td>
                         <td><?php echo $item['Status']; ?></td>
                     </tr>
                 <?php endwhile; ?>
             </tbody>
         </table>
+    </div>
+
+    <!-- Lost Items by Location (Stored Procedure) -->
+    <div class="history-section" style="margin-top: 30px;">
+        <h2>Lost Items by Location (Stored Procedure)</h2>
+        <form method="GET" action="admin_dashboard.php" style="margin-bottom: 16px; display:flex; gap:10px; align-items:center;">
+            <select name="loc" required>
+                <option value="">Select Location</option>
+                <?php while($loc = $locList->fetch_assoc()): ?>
+                    <option value="<?php echo $loc['LocationID']; ?>"
+                        <?php echo ($selectedLocID == $loc['LocationID']) ? 'selected' : ''; ?>>
+                        <?php echo e($loc['LocationName']); ?>
+                    </option>
+                <?php endwhile; ?>
+            </select>
+            <button type="submit" class="action-btn edit">List Lost Items</button>
+        </form>
+
+        <?php if($procResult && $procResult->num_rows > 0): ?>
+            <h3 style="margin-bottom:10px;">Lost items at <?php echo e($selectedLocName); ?>:</h3>
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>Item ID</th>
+                        <th>Item Name</th>
+                        <th>Description</th>
+                        <th>Date Lost</th>
+                        <th>Reported By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php while($p = $procResult->fetch_assoc()): ?>
+                        <tr>
+                            <td><?php echo (int)$p['ItemID']; ?></td>
+                            <td><?php echo e($p['ItemName']); ?></td>
+                            <td><?php echo e($p['Description']); ?></td>
+                            <td><?php echo e($p['DateLost']); ?></td>
+                            <td><?php echo e($p['ReportedBy']); ?></td>
+                        </tr>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+            <?php while($conn->more_results() && $conn->next_result()) { ; } ?>
+        <?php elseif($selectedLocID > 0): ?>
+            <p class="no-history">No lost items found at <?php echo e($selectedLocName); ?>.</p>
+        <?php endif; ?>
     </div>
 
 </div>
