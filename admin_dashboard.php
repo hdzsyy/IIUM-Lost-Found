@@ -208,7 +208,7 @@ if(isset($_GET['loc'])) {
                 <tr>
                     <th>Date</th>
                     <th>Item</th>
-                    <th>Type</th>
+                    <!--<th>Type</th>-->
                     <th>Category</th>
                     <th>Location</th>
                     <th>Status</th>
@@ -224,7 +224,7 @@ if(isset($_GET['loc'])) {
                     <tr>
                         <td><?php echo date('d M Y', strtotime($item['DateReported'])); ?></td>
                         <td><?php echo e($item['ItemName']); ?></td>
-                        <td><span class="badge <?php echo strtolower($item['Status']); ?>"><?php echo $item['Status']; ?></span></td>
+                        <!--<td><span class="badge <?php echo strtolower($item['Status']); ?>"><?php echo $item['Status']; ?></span></td>-->
                         <td><?php echo e($item['CategoryName'] ?? '-'); ?></td>
                         <td><?php echo e($locName); ?></td>
                         <td><?php echo $item['Status']; ?></td>
