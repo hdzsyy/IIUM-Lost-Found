@@ -25,46 +25,12 @@ DELIMITER $$
 --
 -- Procedures
 --
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_ListLostItemsByLocation` (IN `p_LocationID` INT)   BEGIN
-    DECLARE done INT DEFAULT FALSE;
-    DECLARE v_ItemID INT;
-    DECLARE v_ItemName VARCHAR(100);
-    DECLARE v_Description TEXT;
-    DECLARE v_DateLost DATE;
-    DECLARE v_ReportedBy VARCHAR(100);
-
-    DECLARE cur_lost_items CURSOR FOR
-        SELECT i.ItemID, i.ItemName, i.Description, i.DateLost, u.Name
-        FROM item i
-        JOIN user u ON i.UserID = u.UserID
-        WHERE i.LocationID = p_LocationID AND i.Status = 'Lost';
-
-    DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
-
-    DROP TEMPORARY TABLE IF EXISTS temp_lost_summary;
-    CREATE TEMPORARY TABLE temp_lost_summary (
-        ItemID INT,
-        ItemName VARCHAR(100),
-        Description TEXT,
-        DateLost DATE,
-        ReportedBy VARCHAR(100)
-    );
-
-    OPEN cur_lost_items;
-
-    read_loop: LOOP
-        FETCH cur_lost_items INTO v_ItemID, v_ItemName, v_Description, v_DateLost, v_ReportedBy;
-        IF done THEN
-            LEAVE read_loop;
-        END IF;
-
-        INSERT INTO temp_lost_summary VALUES (v_ItemID, v_ItemName, v_Description, v_DateLost, v_ReportedBy);
-    END LOOP;
-
-    CLOSE cur_lost_items;
-
-    SELECT * FROM temp_lost_summary;
-    DROP TEMPORARY TABLE IF EXISTS temp_lost_summary;
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_ListLostItemsByLocation` (IN `p_LocationID` INT)
+BEGIN
+    SELECT i.ItemID, i.ItemName, i.Description, i.DateLost, u.Name AS ReportedBy
+    FROM item i
+    JOIN user u ON i.UserID = u.UserID
+    WHERE i.LocationID = p_LocationID AND i.Status = 'Lost';
 END$$
 
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_ReportNewItem` (IN `p_UserID` INT, IN `p_ItemName` VARCHAR(100), IN `p_Description` TEXT, IN `p_Status` VARCHAR(20), IN `p_DateEvent` DATE, IN `p_CategoryID` INT, IN `p_LocationID` INT)   BEGIN
@@ -80,7 +46,7 @@ END$$
 --
 -- Functions
 --
-CREATE DEFINER=`root`@`localhost` FUNCTION `fn_GetItemLocation` (`p_ItemID` INT) RETURNS VARCHAR(100) CHARSET utf8mb4 COLLATE utf8mb4_general_ci DETERMINISTIC BEGIN
+CREATE DEFINER=`root`@`localhost` FUNCTION `fn_GetItemLocation` (`p_ItemID` INT) RETURNS VARCHAR(100) CHARSET utf8mb4 COLLATE utf8mb4_general_ci NO DETERMINISTIC BEGIN
     DECLARE v_locName VARCHAR(100);
     SELECT l.LocationName INTO v_locName
     FROM location l
@@ -89,7 +55,7 @@ CREATE DEFINER=`root`@`localhost` FUNCTION `fn_GetItemLocation` (`p_ItemID` INT)
     RETURN v_locName;
 END$$
 
-CREATE DEFINER=`root`@`localhost` FUNCTION `fn_TotalUserReports` (`p_UserID` INT) RETURNS INT(11) DETERMINISTIC BEGIN
+CREATE DEFINER=`root`@`localhost` FUNCTION `fn_TotalUserReports` (`p_UserID` INT) RETURNS INT(11) NO DETERMINISTIC BEGIN
     DECLARE v_total INT;
     SELECT COUNT(*) INTO v_total
     FROM item

@@ -74,27 +74,39 @@ $pendingQuery = "SELECT c.ClaimID, c.Remarks, c.ClaimDate,
 $pendingResult = $conn->query($pendingQuery);
 
 // 📋 All Items
-$itemsQuery = "SELECT i.*, c.CategoryName
-               FROM item i
-               LEFT JOIN category c ON i.CategoryID = c.CategoryID
-               ORDER BY i.DateReported DESC";
+$itemsQuery = "SELECT i.*, c.CategoryName, fn_GetItemLocation(i.ItemID) AS locName
+                FROM item i
+                LEFT JOIN category c ON i.CategoryID = c.CategoryID
+                ORDER BY i.DateReported DESC";
 $itemsResult = $conn->query($itemsQuery);
 
 // 📋 Locations for stored procedure dropdown
 $locList = $conn->query("SELECT LocationID, LocationName FROM location");
 
 // 🧪 Stored procedure call: List Lost items by location
-$procResult = null;
+$procRows = [];
 $selectedLocID = 0;
 $selectedLocName = '';
+
 if(isset($_GET['loc'])) {
     $selectedLocID = intval($_GET['loc']);
     if($selectedLocID > 0) {
-        // get the location name for heading
         $locNameRow = $conn->query("SELECT LocationName FROM location WHERE LocationID = $selectedLocID")->fetch_assoc();
         $selectedLocName = $locNameRow['LocationName'] ?? '';
 
         $procResult = $conn->query("CALL sp_ListLostItemsByLocation($selectedLocID)");
+        if ($procResult) {
+            while ($row = $procResult->fetch_assoc()) {
+                $procRows[] = $row;
+            }
+            $procResult->free();
+            // Clear remaining result sets from the CALL immediately
+            while ($conn->more_results() && $conn->next_result()) {
+                if ($extra = $conn->store_result()) {
+                    $extra->free();
+                }
+            }
+        }
     }
 }
 ?>
@@ -238,34 +250,33 @@ if(isset($_GET['loc'])) {
             <button type="submit" class="action-btn edit">List Lost Items</button>
         </form>
 
-        <?php if($procResult && $procResult->num_rows > 0): ?>
-            <h3 style="margin-bottom:10px;">Lost items at <?php echo e($selectedLocName); ?>:</h3>
-            <table class="history-table">
-                <thead>
-                    <tr>
-                        <th>Item ID</th>
-                        <th>Item Name</th>
-                        <th>Description</th>
-                        <th>Date Lost</th>
-                        <th>Reported By</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php while($p = $procResult->fetch_assoc()): ?>
-                        <tr>
-                            <td><?php echo (int)$p['ItemID']; ?></td>
-                            <td><?php echo e($p['ItemName']); ?></td>
-                            <td><?php echo e($p['Description']); ?></td>
-                            <td><?php echo e($p['DateLost']); ?></td>
-                            <td><?php echo e($p['ReportedBy']); ?></td>
-                        </tr>
-                    <?php endwhile; ?>
-                </tbody>
-            </table>
-            <?php while($conn->more_results() && $conn->next_result()) { ; } ?>
-        <?php elseif($selectedLocID > 0): ?>
-            <p class="no-history">No lost items found at <?php echo e($selectedLocName); ?>.</p>
-        <?php endif; ?>
+        <?php if(!empty($procRows)): ?>
+    <h3 style="margin-bottom:10px;">Lost items at <?php echo e($selectedLocName); ?>:</h3>
+    <table class="history-table">
+        <thead>
+            <tr>
+                <th>Item ID</th>
+                <th>Item Name</th>
+                <th>Description</th>
+                <th>Date Lost</th>
+                <th>Reported By</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach($procRows as $p): ?>
+                <tr>
+                    <td><?php echo (int)$p['ItemID']; ?></td>
+                    <td><?php echo e($p['ItemName']); ?></td>
+                    <td><?php echo e($p['Description']); ?></td>
+                    <td><?php echo e($p['DateLost']); ?></td>
+                    <td><?php echo e($p['ReportedBy']); ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+<?php elseif($selectedLocID > 0): ?>
+    <p class="no-history">No lost items found at <?php echo e($selectedLocName); ?>.</p>
+<?php endif; ?>
     </div>
 
 </div>
